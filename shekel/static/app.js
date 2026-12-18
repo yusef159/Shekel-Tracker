@@ -1,7 +1,29 @@
 const en = {
   overview: "Overview", receipts: "Receipts", products: "Products", navigation: "Navigation",
+  settings: "Settings", displaySettings: "Display", languageLabel: "Language", appearance: "Appearance",
+  lightMode: "Light mode", darkMode: "Dark mode",
+  scanModel: "Receipt scanning model", modelLoading: "Loading scanning models…",
+  modelListError: "Scanning models could not be loaded. Refresh to try again.",
+  googleKeyNeeded: "Set GEMINI_API_KEY on the server to use Google models.",
+  mistralKeyNeeded: "Set MISTRAL_API_KEY on the server to use Mistral.",
+  "gemini-4-neon": "An option for dense Hebrew receipts and tricky line items. Requires Google’s paid API tier.",
+  "gemini-4-hydrogen": "Google’s faster option for everyday receipt photos. Available on Google’s free and paid API tiers.",
+  "mistral-ocr-4-1": "Dedicated document OCR with structured extraction and a text fallback.",
   workspace: "Grocery tracker", add: "Add receipt", previous: "Previous month", next: "Next month",
   month: "Month", currency: "Amounts in Israeli shekels", spending: "Monthly spending",
+  chooseMonth: "Choose month", months: "Months", year: "Year", currentMonth: "This month",
+  previousYear: "Previous year", nextYear: "Next year",
+  receiptDetails: "Store and receipt details", paymentDetails: "Payment and tax details",
+  savedReceiptDetails: "Store, receipt and payment details",
+  storeAddress: "Store address", storePhone: "Store phone", receiptNumber: "Receipt number",
+  taxInvoiceNumber: "Tax invoice number", purchaseTime: "Purchase time", cashier: "Cashier",
+  printedSubtotal: "Printed subtotal (₪)", taxTotal: "VAT amount (₪)", discountTotal: "Printed total savings (₪)",
+  amountPaid: "Amount paid or tendered (₪)", cashChange: "Change returned (₪)",
+  payments: "Payments", addPayment: "Add payment", removePayment: "Remove payment",
+  paymentMethod: "Payment method", paymentAmount: "Tendered amount (₪)", unspecifiedPayment: "Unspecified",
+  cash: "Cash", credit_card: "Credit card", debit_card: "Debit card", card: "Card",
+  mobile_payment: "Mobile payment", gift_card: "Gift card", voucher: "Voucher", check: "Check",
+  bank_transfer: "Bank transfer", otherPayment: "Other payment method",
   tracked: "Across saved receipts", logged: "Receipts logged", thisMonth: "Selected month",
   average: "Average receipt", perTrip: "Per grocery trip", categories: "Spending by category",
   categoriesHint: "How your grocery spending breaks down", stores: "Supermarket spending",
@@ -9,13 +31,26 @@ const en = {
   noCategories: "No categories yet", noStores: "No supermarket spending yet", noReceipts: "No receipts this month",
   firstReceipt: "Add a receipt to see it here.", noReport: "Spending appears after you save a receipt.",
   lineItems: "Line items", addItem: "Add item", date: "Purchase date", store: "Supermarket",
+  oneItemLine: "1 line item", itemLines: "{count} line items",
+  onePiece: "1 piece", pieceCount: "{count} pieces",
   receiptTotal: "Receipt total (₪)", receiptDiscount: "Receipt-wide discount (₪)", name: "Product name",
-  quantity: "Quantity", amount: "Line price (₪)", lineDiscount: "Line discount (₪)", category: "Category",
+  barcode: "Barcode", invalid_barcode: "The item barcode contains an unsupported character or is too long.",
+  quantity: "Quantity", amount: "Line total (₪)", lineDiscount: "Line discount (₪)", category: "Category",
+  quantityUnit: "Sold by", pieces: "Pieces", kilograms: "Kilograms", unspecifiedUnit: "Unspecified",
+  weight: "Weight (kg)", printedRate: "Printed price", pricePerPiece: "Price per piece (₪)",
+  pricePerKg: "Price per kg (₪)", optionalUnitPrice: "Unit price (₪)", perPiece: "per piece", perKg: "per kg",
+  kgShort: "kg", lineTotal: "Line total", afterLineDiscount: "After line discount",
   auto: "Automatic", remove: "Remove item", save: "Save receipt", close: "Close",
   captureTitle: "Scan a receipt", captureNote: "Use a clear photo with the entire receipt in view.",
   take: "Take photo", upload: "Upload photo", manual: "Enter manually",
-  privacy: "Photos are sent to Azure for scanning. Shekel Tracker does not save the image.",
+  privacy: "The selected provider processes the photo. Shekel Tracker does not save it on the server.",
+  scanPrivacy: "The photo is sent to {provider} for scanning. Shekel Tracker does not save it on the server.",
   scanning: "Scanning your receipt…", review: "Review receipt", checkDetails: "Check the extracted fields against your receipt before saving.",
+  scanHint: "Reading the items, prices, and totals. This can take a moment.",
+  savingReceipt: "Saving receipt…", savedReceipt: "Receipt saved",
+  partialScan: "Only part of the receipt could be read. Check the extracted details and fill in anything missing before saving.",
+  unverifiedItems: "Some item lines could not be confirmed. Compare the list with the receipt and add any missing items before saving.",
+  verificationUnavailable: "The second scan could not finish. Check each item name and line against the receipt before saving.",
   matched: "Line items and discounts match the receipt total.", waiting: "Enter the receipt total to check the difference.",
   difference: "Difference from receipt total", itemSubtotal: "Calculated total",
   accept: "Save with this difference as an adjustment", noProducts: "No matching products",
@@ -23,23 +58,58 @@ const en = {
   search: "Search products", history: "Price history", unitPrice: "Per unit", adjustment: "Adjustment", discount: "Discounts",
   produce: "Produce", dairy: "Dairy & eggs", bakery: "Bakery", protein: "Meat & fish",
   pantry: "Pantry", drinks: "Drinks", household: "Household", other: "Other",
+  frozen: "Frozen foods", snacks: "Snacks & sweets", personal_care: "Personal care & hygiene",
+  cleaning: "Cleaning & laundry", disposables: "Disposables & packaging",
+  deli: "Deli & prepared salads", baby_pets: "Baby & pet supplies",
   receipt_already_saved: "A previous attempt saved this receipt. Check your receipt history before entering it again.",
-  error: "Something went wrong. Try again.", scan_unconfigured: "Receipt scanning is unavailable until Azure is configured. You can enter this receipt manually.",
+  error: "Something went wrong. Try again.", scan_unconfigured: "Set the Mistral API key to enable scanning. You can enter this receipt manually.",
   image_size: "Choose a photo under 16 MB and 26 megapixels with both sides at least 64 pixels.",
   image_format: "Choose a JPEG, PNG, WebP, or HEIC photo.",
-  provider_error: "Azure could not scan this receipt. Retake the photo or enter the details manually.",
+  gemini_unconfigured: "Set the Gemini API key in the server environment or choose another model in Settings.",
+  invalid_scan_model: "This scanning model is unavailable. Choose a model in Settings.",
+  provider_error: "The scanning service could not process this receipt. Try again or enter it manually.",
   provider_timeout: "The scan timed out. Try again or enter this receipt manually.",
+  provider_access: "The scanning service denied access. Check the API key and whether your account can use the selected model.",
+  provider_credits: "Billing is blocking scans. Check the provider’s API credits and billing, or enter the receipt manually.",
+  provider_rate_limit: "The scanning service is busy or has reached a rate limit. Wait a moment and try again, or enter the receipt manually.",
+  receipt_unreadable: "No receipt details could be read. Retake the photo with the receipt filling the frame and the print in focus, or enter it manually.",
   invalid_merchant: "Enter a supermarket name.", invalid_date: "Enter a valid purchase date.",
-  invalid_money: "Enter non-negative prices and discounts with up to two decimal places.",
+  invalid_purchase_time: "Enter a valid purchase time.",
+  invalid_receipt_details: "Check the length and format of the receipt details.",
+  invalid_payment: "Check the payment entries.",
+  invalid_money: "Enter non-negative amounts with up to two decimal places.",
   invalid_items: "Enter between 1 and 300 line items.", invalid_name: "Enter a name for every item.",
   invalid_quantity: "Enter a positive quantity with up to three decimal places.",
+  invalid_quantity_unit: "Choose pieces, kilograms, or unspecified for the item.",
   invalid_discount: "A discount cannot exceed the amount it applies to.",
   total_mismatch: "Review the difference or confirm the adjustment before saving."
 };
 const he = {
   overview: "סקירה", receipts: "קבלות", products: "מוצרים", navigation: "ניווט",
+  settings: "הגדרות", displaySettings: "תצוגה", languageLabel: "שפה", appearance: "ערכת צבעים",
+  lightMode: "מצב בהיר", darkMode: "מצב כהה",
+  scanModel: "מודל לסריקת קבלות", modelLoading: "מודלי הסריקה נטענים…",
+  modelListError: "לא ניתן לטעון את מודלי הסריקה. כדאי לרענן את הדף ולנסות שוב.",
+  googleKeyNeeded: "כדי להשתמש במודלים של Google, יש להגדיר GEMINI_API_KEY בשרת.",
+  mistralKeyNeeded: "כדי להשתמש ב־Mistral, יש להגדיר MISTRAL_API_KEY בשרת.",
+  "gemini-4-neon": "אפשרות לקבלות צפופות בעברית ולפריטים שקשה לפענח. נדרשת תוכנית API בתשלום של Google.",
+  "gemini-4-hydrogen": "האפשרות המהירה של Google לסריקת קבלות רגילות. זמינה בתוכניות API חינמיות ובתשלום.",
+  "mistral-ocr-4-1": "מודל ייעודי לקריאת מסמכים עם חילוץ שדות וגיבוי המבוסס על הטקסט שזוהה.",
   workspace: "מעקב קניות", add: "הוספת קבלה", previous: "חודש קודם", next: "חודש הבא",
   month: "חודש", currency: "הסכומים בשקלים חדשים", spending: "הוצאות חודשיות",
+  chooseMonth: "בחירת חודש", months: "חודשים", year: "שנה", currentMonth: "החודש הנוכחי",
+  previousYear: "שנה קודמת", nextYear: "שנה הבאה",
+  receiptDetails: "פרטי החנות והקבלה", paymentDetails: "פרטי תשלום ומס",
+  savedReceiptDetails: "פרטי החנות, הקבלה והתשלום",
+  storeAddress: "כתובת החנות", storePhone: "טלפון החנות", receiptNumber: "מספר קבלה",
+  taxInvoiceNumber: "מספר חשבונית מס", purchaseTime: "שעת קנייה", cashier: "שם הקופאי/ת",
+  printedSubtotal: "סכום ביניים מודפס (₪)", taxTotal: "סכום מע״מ (₪)", discountTotal: "סך ההנחות המודפס (₪)",
+  amountPaid: "סכום ששולם לפני עודף (₪)", cashChange: "עודף שהוחזר (₪)",
+  payments: "תשלומים", addPayment: "הוספת תשלום", removePayment: "הסרת תשלום",
+  paymentMethod: "אמצעי תשלום", paymentAmount: "סכום ששולם (₪)", unspecifiedPayment: "לא צוין",
+  cash: "מזומן", credit_card: "כרטיס אשראי", debit_card: "כרטיס חיוב מיידי", card: "כרטיס",
+  mobile_payment: "תשלום בנייד", gift_card: "כרטיס מתנה", voucher: "שובר", check: "צ׳ק",
+  bank_transfer: "העברה בנקאית", otherPayment: "אמצעי תשלום אחר",
   tracked: "לפי הקבלות שנשמרו", logged: "קבלות שנשמרו", thisMonth: "החודש שנבחר",
   average: "ממוצע לקבלה", perTrip: "לכל קנייה", categories: "הוצאות לפי קטגוריה",
   categoriesHint: "חלוקת הוצאות הקנייה", stores: "הוצאות לפי סופרמרקט",
@@ -47,13 +117,26 @@ const he = {
   noCategories: "אין קטגוריות עדיין", noStores: "אין עדיין הוצאות בסופרמרקטים", noReceipts: "אין קבלות בחודש זה",
   firstReceipt: "אפשר להוסיף קבלה והיא תופיע כאן.", noReport: "ההוצאות יופיעו לאחר שמירת קבלה.",
   lineItems: "פריטים", addItem: "הוספת פריט", date: "תאריך קנייה", store: "סופרמרקט",
+  oneItemLine: "שורת פריט אחת", itemLines: "{count} שורות פריטים",
+  onePiece: "יחידה אחת", pieceCount: "{count} יחידות",
   receiptTotal: "סך הקבלה (₪)", receiptDiscount: "הנחה לכל הקבלה (₪)", name: "שם המוצר",
-  quantity: "כמות", amount: "מחיר שורה (₪)", lineDiscount: "הנחת פריט (₪)", category: "קטגוריה",
+  barcode: "ברקוד", invalid_barcode: "ברקוד הפריט מכיל תו לא נתמך או ארוך מדי.",
+  quantity: "כמות", amount: "סה״כ שורה (₪)", lineDiscount: "הנחת פריט (₪)", category: "קטגוריה",
+  quantityUnit: "אופן מכירה", pieces: "יחידות", kilograms: "קילוגרמים", unspecifiedUnit: "לא צוין",
+  weight: "משקל (ק״ג)", printedRate: "מחיר מודפס", pricePerPiece: "מחיר ליחידה (₪)",
+  pricePerKg: "מחיר לק״ג (₪)", optionalUnitPrice: "מחיר ליחידה (₪)", perPiece: "ליחידה", perKg: "לק״ג",
+  kgShort: "ק״ג", lineTotal: "סה״כ שורה", afterLineDiscount: "אחרי הנחת פריט",
   auto: "אוטומטית", remove: "הסרת פריט", save: "שמירת קבלה", close: "סגירה",
   captureTitle: "סריקת קבלה", captureNote: "כדאי לצלם תמונה חדה שבה רואים את כל הקבלה.",
   take: "צילום תמונה", upload: "העלאת תמונה", manual: "הזנה ידנית",
-  privacy: "התמונות נשלחות לסריקה ב־Azure. התמונות אינן נשמרות ב־Shekel Tracker.",
+  privacy: "התמונה מעובדת אצל הספק שנבחר. Shekel Tracker אינה שומרת אותה בשרת.",
+  scanPrivacy: "התמונה נשלחת לסריקה אל {provider}. Shekel Tracker אינה שומרת אותה בשרת.",
   scanning: "הקבלה נסרקת…", review: "בדיקת קבלה", checkDetails: "לפני השמירה, יש להשוות את הנתונים לקבלה.",
+  scanHint: "השירות קורא את הפריטים, המחירים והסכומים. זה עשוי לקחת רגע.",
+  savingReceipt: "הקבלה נשמרת…", savedReceipt: "הקבלה נשמרה",
+  partialScan: "רק חלק מהקבלה נקרא. יש לבדוק את הפרטים שנקלטו ולהשלים את החסר לפני השמירה.",
+  unverifiedItems: "לא ניתן היה לאמת חלק משורות הפריטים. יש להשוות לקבלה ולהשלים את הפריטים החסרים לפני השמירה.",
+  verificationUnavailable: "הסריקה הנוספת לא הושלמה. יש להשוות את שמות הפריטים ואת השורות לקבלה לפני השמירה.",
   matched: "סכום הפריטים לאחר ההנחות תואם לסך הקבלה.", waiting: "יש להזין את סך הקבלה כדי לבדוק את ההפרש.",
   difference: "הפרש מסך הקבלה", itemSubtotal: "סכום מחושב",
   accept: "שמירה עם ההפרש כהתאמה", noProducts: "לא נמצאו מוצרים מתאימים",
@@ -61,63 +144,140 @@ const he = {
   search: "חיפוש מוצרים", history: "היסטוריית מחירים", unitPrice: "ליחידה", adjustment: "התאמה", discount: "הנחות",
   produce: "פירות וירקות", dairy: "חלב וביצים", bakery: "לחמים ומאפים", protein: "בשר ודגים",
   pantry: "מזווה", drinks: "משקאות", household: "מוצרי בית", other: "אחר",
+  frozen: "קפואים", snacks: "חטיפים ומתוקים", personal_care: "פארם והיגיינה",
+  cleaning: "ניקיון וכביסה", disposables: "חד פעמי ואריזה",
+  deli: "מעדנייה וסלטים", baby_pets: "תינוקות / חיות מחמד",
   receipt_already_saved: "הקבלה נשמרה בניסיון קודם. יש לבדוק את היסטוריית הקבלות לפני שמירה נוספת.",
-  error: "אירעה שגיאה. כדאי לנסות שוב.", scan_unconfigured: "כדי לסרוק יש להגדיר חיבור ל־Azure. אפשר להזין את הקבלה ידנית.",
+  error: "אירעה שגיאה. כדאי לנסות שוב.", scan_unconfigured: "כדי לסרוק יש להגדיר מפתח API של Mistral. אפשר להזין את הקבלה ידנית.",
   image_size: "יש לבחור תמונה עד 16 מגה־בייט ו־26 מגה־פיקסל, ברוחב ובגובה של 64 פיקסלים לפחות.",
   image_format: "יש לבחור תמונת JPEG, PNG, WebP או HEIC.",
-  provider_error: "הסריקה ב־Azure נכשלה. אפשר לצלם שוב או להזין את הפרטים ידנית.",
+  gemini_unconfigured: "יש להגדיר מפתח API של Gemini בשרת או לבחור מודל אחר בהגדרות.",
+  invalid_scan_model: "מודל הסריקה הזה אינו זמין. יש לבחור מודל בהגדרות.",
+  provider_error: "שירות הסריקה לא הצליח לעבד את הקבלה. אפשר לנסות שוב או להזין את הפרטים ידנית.",
   provider_timeout: "זמן הסריקה הסתיים. אפשר לנסות שוב או להזין ידנית.",
+  provider_access: "הגישה לשירות הסריקה נדחתה. יש לבדוק את מפתח ה־API ואת הגישה למודל שנבחר.",
+  provider_credits: "הסריקה חסומה עקב בעיית חיוב. יש לבדוק את יתרת הקרדיטים ואת הגדרות החיוב אצל הספק, או להזין את הקבלה ידנית.",
+  provider_rate_limit: "יש עומס או יותר מדי בקשות לשירות הסריקה. אפשר להמתין ולנסות שוב או להזין את הקבלה ידנית.",
+  receipt_unreadable: "לא נקראו פרטים מהקבלה. כדאי לצלם שוב כך שהקבלה תמלא את התמונה והכיתוב יהיה חד, או להזין אותה ידנית.",
   invalid_merchant: "יש להזין שם סופרמרקט.", invalid_date: "יש להזין תאריך קנייה תקין.",
+  invalid_purchase_time: "יש להזין שעת קנייה תקינה.",
+  invalid_receipt_details: "יש לבדוק את האורך והתבנית של פרטי הקבלה.",
+  invalid_payment: "יש לבדוק את פרטי התשלומים.",
   invalid_money: "יש להזין סכומים חיוביים או אפס ועד שתי ספרות אחרי הנקודה.",
   invalid_items: "יש להזין בין פריט אחד ל־300 פריטים.", invalid_name: "יש להזין שם לכל פריט.",
   invalid_quantity: "יש להזין כמות חיובית ועד שלוש ספרות אחרי הנקודה.",
+  invalid_quantity_unit: "יש לבחור יחידות, קילוגרמים או לא צוין.",
   invalid_discount: "ההנחה לא יכולה לעלות על הסכום שעליו היא חלה.",
   total_mismatch: "יש לבדוק את ההפרש או לאשר את ההתאמה לפני השמירה."
 };
 
 const $ = (id) => document.getElementById(id);
 const editor = $("editor");
-const categoryKeys = ["produce", "dairy", "bakery", "protein", "pantry", "drinks", "household", "other"];
-const colors = ["#52765b", "#a8b687", "#d0a166", "#7e96a1", "#b58783", "#6a846f", "#b7a68e", "#818277"];
+const monthPicker = $("month-picker");
+const categoryKeys = [
+  "produce", "dairy", "bakery", "protein", "pantry", "drinks", "frozen", "snacks",
+  "personal_care", "cleaning", "disposables", "deli", "baby_pets", "household", "other"
+];
+const colors = [
+  "#52765b", "#a8b687", "#d0a166", "#7e96a1", "#b58783", "#6a846f", "#b7a68e", "#818277",
+  "#846dab", "#d98758", "#5a9c9b", "#c58caf", "#c2ad53", "#686f9e", "#a7624c", "#88934f"
+];
+const paymentMethods = ["cash", "credit_card", "debit_card", "card", "mobile_payment",
+  "gift_card", "voucher", "check", "bank_transfer", "other"];
+const metadataLabels = {
+  store_address: "storeAddress", store_phone: "storePhone", receipt_number: "receiptNumber",
+  tax_invoice_number: "taxInvoiceNumber", purchase_time: "purchaseTime", cashier: "cashier",
+  subtotal: "printedSubtotal", tax_total: "taxTotal", discount_total: "discountTotal",
+  amount_paid: "amountPaid", change: "cashChange"
+};
+const maxPayments = 20;
 const postHeaders = {"X-Shekel-Request": "1"};
 const escapeHTML = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[c]);
 const icon = (name) => `<i class="icon ${name}" aria-hidden="true"></i>`;
 const t = (key) => (language === "he" ? he : en)[key] || en[key] || en.error;
+const paymentName = (method) => t(method === "other" ? "otherPayment" : method || "unspecifiedPayment");
 const localDate = () => {
   const now = new Date();
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 };
 let language = "en";
 try { language = localStorage.getItem("shekel-language") === "he" ? "he" : "en"; } catch {}
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+let themePreference;
+try { themePreference = localStorage.getItem("shekel-theme"); } catch {}
+let scanModel;
+try { scanModel = localStorage.getItem("shekel-scan-model"); } catch {}
+let scanModels = [];
+let scanModelsStatus = "modelLoading";
 let month = localDate().slice(0, 7);
+let pickerYear;
 let viewCounter = 0;
 let scanRequest;
 let photoURL;
 let searchRequest;
 let saving = false;
+let receiptNoticeTimer;
 let requestId;
+let reviewNotice;
 let moneyFormat;
 let dayFormat;
 let monthFormat;
+let monthNameFormat;
+let countFormat;
+const draftKey = "shekel-receipt-draft";
+const previewKey = "shekel-receipt-preview";
+
+function applyTheme() {
+  const dark = themePreference === "dark" || (themePreference !== "light" && systemTheme.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("theme").querySelector(`input[value="${dark ? "dark" : "light"}"]`).checked = true;
+  document.querySelector('meta[name="theme-color"]').content =
+    getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+}
 
 function applyLanguage() {
   const locale = language === "he" ? "he-IL" : "en-IL";
   document.documentElement.lang = language;
   document.documentElement.dir = language === "he" ? "rtl" : "ltr";
-  $("language").querySelector("span").textContent = language === "he" ? "English" : "עברית";
+  $("language").querySelector(`input[value="${language}"]`).checked = true;
   moneyFormat = new Intl.NumberFormat(locale, {style: "currency", currency: "ILS"});
   dayFormat = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeZone: "UTC"});
   monthFormat = new Intl.DateTimeFormat(locale, {year: "numeric", month: "long", timeZone: "UTC"});
+  monthNameFormat = new Intl.DateTimeFormat(locale, {month: "long", timeZone: "UTC"});
+  countFormat = new Intl.NumberFormat(locale, {maximumFractionDigits: 3});
   document.querySelectorAll("[data-t]").forEach((node) => { node.textContent = t(node.dataset.t); });
   document.querySelectorAll("[data-aria]").forEach((node) => node.setAttribute("aria-label", t(node.dataset.aria)));
+  renderScanModels();
 }
 
 const money = (cents) => `<bdi>${moneyFormat.format(cents / 100)}</bdi>`;
 const showDate = (iso) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
 const safeCategory = (category) => [...categoryKeys, "discount", "adjustment"].includes(category) ? category : "other";
 const bdi = (text) => `<bdi>${escapeHTML(text)}</bdi>`;
+const barcodeText = (item) => item.barcode
+  ? `<small class="item-barcode">${t("barcode")} · <bdi dir="ltr">${escapeHTML(item.barcode)}</bdi></small>` : "";
+const quantityText = (item) => item.quantity_unit === "kg" ? `${bdi(item.quantity)} ${t("kgShort")}`
+  : item.quantity_unit === "piece" ? `${bdi(item.quantity)} ${t("pieces")}` : `× ${bdi(item.quantity)}`;
+const rateUnit = (item) => item.quantity_unit === "kg" ? t("perKg")
+  : item.quantity_unit === "piece" ? t("perPiece") : t("unitPrice");
+
+function printedRate(item) {
+  return item.unit_price == null ? "" : `<small>${t("printedRate")} · ${money(item.unit_price)} ${rateUnit(item)}</small>`;
+}
+
+function receiptItemCount(items) {
+  const lines = items.filter((item) => item.name.trim() || (item.amount != null && item.amount !== ""));
+  const pieces = lines.reduce((sum, item) => {
+    const quantity = Number(item.quantity);
+    return item.quantity_unit === "piece" && Number.isFinite(quantity) && quantity > 0 ? sum + quantity : sum;
+  }, 0);
+  const count = lines.length === 1 ? t("oneItemLine") : t("itemLines").replace("{count}", countFormat.format(lines.length));
+  if (!pieces) return count;
+  const pieceCount = pieces === 1 ? t("onePiece") : t("pieceCount").replace("{count}", countFormat.format(pieces));
+  return `${count} · ${pieceCount}`;
+}
 
 async function api(path, init) {
   const response = await fetch(path, init);
@@ -131,6 +291,38 @@ async function api(path, init) {
 function message(element, key) {
   element.textContent = key ? t(key) : "";
   element.hidden = !key;
+}
+
+function renderScanModels() {
+  $("model-options").innerHTML = scanModels.map(({id, name, provider, configured}) =>
+    `<label class="model-option">
+      <input type="radio" name="scan-model" value="${escapeHTML(id)}" ${id === scanModel ? "checked" : ""}>
+      <span><strong><bdi>${escapeHTML(name)}</bdi></strong>
+        <span class="hint">${escapeHTML(t(id))}</span>
+        ${configured ? "" : `<span class="model-setup">${t(provider === "Google" ? "googleKeyNeeded" : "mistralKeyNeeded")}</span>`}
+      </span>
+    </label>`).join("");
+  message($("model-status"), scanModelsStatus);
+  showScanModel();
+}
+
+function showScanModel() {
+  const model = scanModels.find(({id}) => id === scanModel);
+  $("scan-model-note").textContent = model
+    ? t("scanPrivacy").replace("{provider}", `${model.provider} (${model.name})`)
+    : t("privacy");
+}
+
+async function loadScanModels() {
+  try {
+    const data = await api("/api/scan/models");
+    scanModels = data.models;
+    if (!scanModels.some(({id}) => id === scanModel)) scanModel = data.default;
+    scanModelsStatus = "";
+  } catch {
+    scanModelsStatus = "modelListError";
+  }
+  renderScanModels();
 }
 
 function empty(title, note, glyph, withButton = false) {
@@ -220,17 +412,19 @@ async function loadProducts() {
 
 async function render() {
   const ticket = ++viewCounter;
-  const page = ["receipts", "products"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
+  const page = ["receipts", "products", "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
   $("page-title").textContent = t(page);
-  $("month-toolbar").hidden = page === "products";
+  $("month-toolbar").hidden = page === "products" || page === "settings";
+  $("settings").hidden = page !== "settings";
+  $("add").hidden = page === "settings";
   $("month-label").textContent = monthFormat.format(new Date(`${month}-01T00:00:00Z`));
-  $("month").value = month;
   document.querySelectorAll("[data-nav]").forEach((node) => {
     if (node.dataset.nav === page) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
   });
   message($("page-error"));
   $("view").replaceChildren();
+  if (page === "settings") return;
   if (page === "products") {
     $("view").innerHTML = `<section class="card product-card"><h2>${t("history")}</h2><p class="hint">${t("productHint")}</p>
       <label class="product-search" style="display:block"><input type="search" id="product-search" aria-label="${t("search")}" placeholder="${t("search")}" dir="auto"></label>
@@ -249,10 +443,47 @@ async function render() {
 }
 
 function shiftMonth(delta) {
-  const [year, selection] = month.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year, selection - 1 + delta, 1));
-  if (shifted.getUTCFullYear() >= 100 && shifted.getUTCFullYear() < 10000) {
+  const shifted = new Date(`${month}-01T00:00:00Z`);
+  shifted.setUTCMonth(shifted.getUTCMonth() + delta);
+  if (shifted.getUTCFullYear() >= 1 && shifted.getUTCFullYear() <= 9999) {
     month = shifted.toISOString().slice(0, 7);
+    render();
+  }
+}
+
+function pickerMonth(number) {
+  return `${String(pickerYear).padStart(4, "0")}-${String(number).padStart(2, "0")}`;
+}
+
+function updatePickerYear(year) {
+  if (Number.isInteger(year) && year >= 1 && year <= 9999) pickerYear = year;
+  $("picker-year").value = pickerYear;
+  $("previous-year").disabled = pickerYear === 1;
+  $("next-year").disabled = pickerYear === 9999;
+  const now = localDate().slice(0, 7);
+  for (const button of $("month-options").children) {
+    const value = pickerMonth(button.dataset.month);
+    button.setAttribute("aria-label", monthFormat.format(new Date(`${value}-01T00:00:00Z`)));
+    button.setAttribute("aria-pressed", String(value === month));
+    if (value === now) button.setAttribute("aria-current", "date");
+    else button.removeAttribute("aria-current");
+  }
+}
+
+function openMonthPicker() {
+  $("month-options").innerHTML = Array.from({length: 12}, (_, index) => {
+    const name = monthNameFormat.format(new Date(Date.UTC(2024, index, 1)));
+    return `<button type="button" class="button month-option" data-month="${index + 1}">${escapeHTML(name)}</button>`;
+  }).join("");
+  updatePickerYear(Number(month.slice(0, 4)));
+  monthPicker.showModal();
+  $("month-options").querySelector('[aria-pressed="true"]').focus();
+}
+
+function selectMonth(value) {
+  monthPicker.close();
+  if (value !== month) {
+    month = value;
     render();
   }
 }
@@ -260,12 +491,14 @@ function shiftMonth(delta) {
 function resetEditor() {
   $("details").ticket = undefined;
   requestId = undefined;
+  reviewNotice = undefined;
   scanRequest?.abort();
   scanRequest = undefined;
+  delete editor.dataset.scanning;
   if (photoURL) URL.revokeObjectURL(photoURL);
   photoURL = undefined;
   $("photo-preview").removeAttribute("src");
-  $("photo-preview").hidden = true;
+  $("photo-stage").hidden = true;
   $("capture-options").hidden = true;
   $("review").hidden = true;
   $("details").hidden = true;
@@ -274,6 +507,7 @@ function resetEditor() {
   $("upload").value = "";
   $("review").reset();
   $("items").replaceChildren();
+  $("payments").replaceChildren();
   message($("scan-status"));
   message($("editor-error"));
 }
@@ -289,22 +523,81 @@ function openCapture() {
   $("capture-options").hidden = false;
 }
 
-function addItem(item = {}) {
+function addItem(item = {quantity_unit: "piece"}) {
   const row = document.createElement("div");
   row.className = "item";
   const option = (key) => `<option value="${key}" ${key === item.category ? "selected" : ""}>${t(key)}</option>`;
-  row.innerHTML = `<label class="item-name"><span>${t("name")}</span><input data-field="name" maxlength="160" required dir="auto" value="${escapeHTML(item.name)}"></label>
-    <button type="button" class="icon-button" data-remove aria-label="${t("remove")}">${icon("close")}</button>
-    <label><span>${t("quantity")}</span><input data-field="quantity" type="number" inputmode="decimal" step=".001" min=".001" required value="${escapeHTML(item.quantity ?? 1)}"></label>
-    <label><span>${t("amount")}</span><input data-field="amount" type="number" inputmode="decimal" step=".01" min="0" required value="${escapeHTML(item.amount)}"></label>
-    <label class="discount-input"><span>${t("lineDiscount")}</span><input data-field="discount" type="number" inputmode="decimal" step=".01" min="0" value="${escapeHTML(item.discount ?? 0)}"></label>
-    <label class="category-input"><span>${t("category")}</span><select data-field="category"><option value="">${t("auto")}</option>${categoryKeys.map(option).join("")}</select></label>`;
+  row.innerHTML = `<div>
+      <label class="item-name"><span>${t("name")}</span><span class="item-name-control">
+        <textarea data-field="name" rows="1" maxlength="160" required dir="auto"></textarea>
+      </span></label>
+      ${barcodeText(item)}
+      <input type="hidden" data-field="barcode" value="${escapeHTML(item.barcode)}">
+    </div>
+    <div class="item-measure">
+      <label><span>${t("quantityUnit")}</span><select data-field="quantity_unit">
+        <option value="piece">${t("pieces")}</option><option value="kg">${t("kilograms")}</option><option value="">${t("unspecifiedUnit")}</option>
+      </select></label>
+      <label><span data-quantity-label></span><input data-field="quantity" type="number" inputmode="decimal" step=".001" min=".001" required value="${escapeHTML(item.quantity ?? 1)}"></label>
+    </div>
+    <div class="item-prices">
+      <label><span data-rate-label></span><input data-field="unit_price" type="number" inputmode="decimal" step=".01" min="0" value="${escapeHTML(item.unit_price)}"></label>
+      <label><span>${t("amount")}</span><input data-field="amount" type="number" inputmode="decimal" step=".01" min="0" required value="${escapeHTML(item.amount)}"></label>
+      <label><span>${t("lineDiscount")}</span><input data-field="discount" type="number" inputmode="decimal" step=".01" min="0" value="${escapeHTML(item.discount ?? 0)}"></label>
+    </div>
+    <div class="item-footer">
+      <label><span>${t("category")}</span><select data-field="category"><option value="">${t("auto")}</option>${categoryKeys.map(option).join("")}</select></label>
+      <button type="button" class="icon-button remove-item" data-remove aria-label="${t("remove")}" title="${t("remove")}"><i class="trash-icon" aria-hidden="true"></i></button>
+    </div>`;
+  const name = row.querySelector('[data-field="name"]');
+  name.value = item.name ?? "";
+  name.parentElement.dataset.value = name.value;
+  name.addEventListener("input", () => { name.parentElement.dataset.value = name.value; });
+  const unit = row.querySelector('[data-field="quantity_unit"]');
+  unit.value = item.quantity_unit ?? "";
+  const updateUnitLabels = () => {
+    row.querySelector("[data-quantity-label]").textContent = t(unit.value === "kg" ? "weight" : "quantity");
+    row.querySelector("[data-rate-label]").textContent = t(
+      {piece: "pricePerPiece", kg: "pricePerKg"}[unit.value] || "optionalUnitPrice");
+  };
+  unit.addEventListener("input", updateUnitLabels);
+  updateUnitLabels();
   $("items").append(row);
   return row;
 }
 
-function openReview(draft = {}) {
-  requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+function addPayment(payment = {}) {
+  const row = document.createElement("div");
+  row.className = "payment-row";
+  row.innerHTML = `<label><span>${t("paymentMethod")}</span><select data-payment-method>
+      <option value="">${t("unspecifiedPayment")}</option>
+      ${paymentMethods.map((method) => `<option value="${method}">${paymentName(method)}</option>`).join("")}
+    </select></label>
+    <label><span>${t("paymentAmount")}</span><input type="number" inputmode="decimal" min="0" step=".01" data-payment-amount></label>
+    <button type="button" class="icon-button remove-item" data-remove-payment aria-label="${t("removePayment")}" title="${t("removePayment")}"><i class="trash-icon" aria-hidden="true"></i></button>`;
+  row.querySelector("[data-payment-method]").value = payment.method ?? "";
+  row.querySelector("[data-payment-amount]").value = payment.amount ?? "";
+  $("payments").append(row);
+  $("add-payment").disabled = $("payments").children.length >= maxPayments;
+  return row;
+}
+
+function fillReceiptMetadata(metadata) {
+  document.querySelectorAll("[data-receipt-field]").forEach((field) => {
+    field.value = metadata[field.dataset.receiptField] ?? "";
+  });
+  $("add-payment").disabled = false;
+  (metadata.payments ?? []).slice(0, maxPayments).forEach(addPayment);
+  for (const panel of [$("receipt-metadata"), $("payment-metadata")]) {
+    panel.open = [...panel.querySelectorAll("[data-receipt-field]")].some((field) => field.value !== "")
+      || (panel.id === "payment-metadata" && $("payments").children.length > 0);
+  }
+}
+
+function openReview(draft = {}, notice = "", restoring = false) {
+  requestId = draft.requestId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    (byte) => byte.toString(16).padStart(2, "0")).join("");
+  reviewNotice = notice;
   $("capture-options").hidden = true;
   $("review").hidden = false;
   $("editor-title").textContent = t("review");
@@ -312,22 +605,88 @@ function openReview(draft = {}) {
   $("date").value = draft.date ?? localDate();
   $("total").value = draft.total ?? "";
   $("discount").value = draft.discount ?? 0;
-  (draft.items?.length ? draft.items : [{}]).slice(0, 300).forEach(addItem);
+  $("accept").checked = draft.acceptAdjustment === true;
+  fillReceiptMetadata(draft.metadata ?? {});
+  (restoring || draft.items?.length ? draft.items : [undefined]).slice(0, 300).forEach(addItem);
+  message($("scan-status"), reviewNotice);
   validateTotal();
+  rememberDraft();
+  rememberPreview();
 }
 
 function collect() {
+  const metadata = Object.fromEntries([...document.querySelectorAll("[data-receipt-field]")]
+    .filter((field) => field.value !== "").map((field) => [field.dataset.receiptField, field.value]));
+  if ($("payments").children.length) {
+    metadata.payments = [...$("payments").children].map((row) => ({
+      method: row.querySelector("[data-payment-method]").value,
+      amount: row.querySelector("[data-payment-amount]").value,
+    }));
+  }
   return {
     merchant: $("merchant").value, date: $("date").value, total: $("total").value, discount: $("discount").value || "0",
-    requestId, acceptAdjustment: $("accept").checked,
+    requestId, acceptAdjustment: $("accept").checked, metadata,
     items: [...$("items").children].map((row) => Object.fromEntries(
       [...row.querySelectorAll("[data-field]")].map((input) => [input.dataset.field, input.value || (input.dataset.field === "discount" ? "0" : "")])
     ))
   };
 }
 
+function rememberDraft() {
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify({...collect(), reviewNotice}));
+  } catch {}
+}
+
+function rememberPreview() {
+  const photo = $("photo-preview");
+  if ($("review").hidden || !photo.naturalWidth) return;
+  try {
+    if (sessionStorage.getItem(previewKey)) return;
+    const scale = Math.min(1, 1600 / Math.max(photo.naturalWidth, photo.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+    canvas.getContext("2d").drawImage(photo, 0, 0, canvas.width, canvas.height);
+    sessionStorage.setItem(previewKey, canvas.toDataURL("image/jpeg", .75).split(",")[1]);
+  } catch {}
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(draftKey);
+    sessionStorage.removeItem(previewKey);
+  } catch {}
+}
+
+function restoreDraft() {
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch {}
+  if (!draft || !/^[a-f0-9]{32}$/.test(draft.requestId) || !Array.isArray(draft.items)
+      || draft.items.some((item) => !item || typeof item !== "object")) return;
+  openEditor(t("review"));
+  const notices = ["checkDetails", "partialScan", "unverifiedItems", "verificationUnavailable"];
+  openReview(draft, notices.includes(draft.reviewNotice) ? draft.reviewNotice : "", true);
+  try {
+    const preview = sessionStorage.getItem(previewKey);
+    if (preview) {
+      const bytes = Uint8Array.from(atob(preview), (character) => character.charCodeAt(0));
+      photoURL = URL.createObjectURL(new Blob([bytes], {type: "image/jpeg"}));
+      $("photo-preview").src = photoURL;
+    }
+  } catch {}
+}
+
+function dismissEditor() {
+  if (!$("review").hidden) clearDraft();
+  editor.close();
+}
+
 function validateTotal() {
   const draft = collect();
+  const count = receiptItemCount(draft.items);
+  const countStatus = $("review-item-count");
+  if (countStatus.textContent !== count) countStatus.textContent = count;
   const summary = $("validation");
   const cents = (value) => Math.round(Number(value) * 100);
   const expected = draft.items.reduce((sum, item) => sum + cents(item.amount) - cents(item.discount), 0) - cents(draft.discount);
@@ -352,22 +711,30 @@ async function scanFile(input) {
   }
   photoURL = URL.createObjectURL(photo);
   $("photo-preview").src = photoURL;
+  editor.dataset.scanning = "";
   message($("scan-status"), "scanning");
   const controller = new AbortController();
   scanRequest = controller;
   const body = new FormData();
   body.append("receipt", photo);
+  if (scanModel) body.append("model", scanModel);
   try {
     const draft = await api("/api/scan", {method: "POST", headers: postHeaders, body, signal: controller.signal});
     if (scanRequest !== controller || !editor.open) return;
-    message($("scan-status"));
-    openReview(draft);
-    message($("scan-status"), "checkDetails");
+    let notice = draft.scan_partial ? "partialScan" : "checkDetails";
+    if (draft.unverified_items) notice = "unverifiedItems";
+    if (draft.verification_unavailable) notice = "verificationUnavailable";
+    openReview(draft, notice);
   } catch (error) {
     if (controller.signal.aborted || !editor.open) return;
     message($("scan-status"));
     $("capture-options").hidden = false;
     message($("editor-error"), error.message);
+  } finally {
+    if (scanRequest === controller) {
+      scanRequest = undefined;
+      delete editor.dataset.scanning;
+    }
   }
 }
 
@@ -375,13 +742,19 @@ async function submit(event) {
   event.preventDefault();
   if (saving || $("save").disabled) return;
   saving = true;
+  $("save").dataset.saving = "";
+  $("save-label").textContent = t("savingReceipt");
   $("close").disabled = true;
+  $("review").inert = true;
   validateTotal();
   message($("editor-error"));
   const draft = collect();
   try {
     await api("/api/receipts", {method: "POST", headers: {...postHeaders, "Content-Type": "application/json"}, body: JSON.stringify(draft)});
-    editor.close();
+    dismissEditor();
+    $("receipt-notice").textContent = t("savedReceipt");
+    clearTimeout(receiptNoticeTimer);
+    receiptNoticeTimer = setTimeout(() => { $("receipt-notice").textContent = ""; }, 4000);
     month = draft.date.slice(0, 7);
     if (location.hash === "#products") location.hash = "#receipts";
     else render();
@@ -390,9 +763,29 @@ async function submit(event) {
     $("editor-error").scrollIntoView({block: "nearest"});
   } finally {
     saving = false;
+    delete $("save").dataset.saving;
+    $("save-label").textContent = t("save");
     $("close").disabled = false;
+    $("review").inert = false;
     validateTotal();
   }
+}
+
+function receiptMetadata(metadata) {
+  const rows = Object.entries(metadataLabels)
+    .filter(([field]) => metadata[field] != null)
+    .map(([field, label]) => {
+      const value = metadata[field];
+      const formatted = typeof value === "number" ? money(value) : bdi(value);
+      return `<div><dt>${t(label).replace(" (₪)", "")}</dt><dd>${formatted}</dd></div>`;
+    });
+  const payments = (metadata.payments ?? []).map(({method, amount}) =>
+    `<div><dt>${paymentName(method)}</dt><dd>${amount == null ? "—" : money(amount)}</dd></div>`);
+  if (!rows.length && !payments.length) return "";
+  return `<details class="receipt-fields saved-metadata" open><summary>${t("savedReceiptDetails")}</summary>
+    ${rows.length ? `<dl class="receipt-data">${rows.join("")}</dl>` : ""}
+    ${payments.length ? `<h3>${t("payments")}</h3><dl class="receipt-data">${payments.join("")}</dl>` : ""}
+  </details>`;
 }
 
 async function showDetails(button) {
@@ -408,16 +801,21 @@ async function showDetails(button) {
     if (isReceipt) {
       $("editor-title").textContent = result.merchant;
       target.innerHTML = `<div class="money-row"><span>${showDate(result.purchased_on)}</span><strong>${money(result.total)}</strong></div>
-        <div class="details-list">${result.items.map((item) => `<div class="money-row">
-          <span>${bdi(item.name)} <small>× ${bdi(item.quantity)}</small></span><strong>${money(item.amount - item.discount)}</strong>
+        <p class="receipt-item-count">${icon("box")}${escapeHTML(receiptItemCount(result.items))}</p>
+        ${receiptMetadata(result.metadata ?? {})}
+        <div class="details-list">${result.items.map((item) => `<div class="money-row details-item">
+          <span>${bdi(item.name)}${barcodeText(item)}<small>${quantityText(item)}</small>${printedRate(item)}</span>
+          <span class="details-price"><strong>${money(item.amount - item.discount)}</strong>
+            ${item.discount ? `<small>${t("afterLineDiscount")}</small><small>${t("lineTotal")} · ${money(item.amount)}</small>` : ""}</span>
         </div>`).join("")}
         ${result.discount ? `<div class="money-row"><span>${t("discount")}</span><strong>${money(-result.discount)}</strong></div>` : ""}
         ${result.adjustment ? `<div class="money-row"><span>${t("adjustment")}</span><strong>${money(result.adjustment)}</strong></div>` : ""}</div>`;
     } else {
       $("editor-title").textContent = button.dataset.name;
-      target.innerHTML = `<h3>${t("history")}</h3><div class="details-list">${result.map((item) => `<div class="money-row">
-        <span>${bdi(item.merchant)}<br><small>${showDate(item.purchased_on)}</small></span>
-        <strong>${money(Math.round((item.amount - item.discount) / Number(item.quantity)))} <small>${t("unitPrice")}</small></strong>
+      target.innerHTML = `<h3>${t("history")}</h3><div class="details-list">${result.map((item) => `<div class="money-row details-item">
+        <span>${bdi(item.merchant)}<small>${showDate(item.purchased_on)} · ${quantityText(item)}</small>${printedRate(item)}</span>
+        <span class="details-price"><strong>${money(Math.round((item.amount - item.discount) / Number(item.quantity)))} ${rateUnit(item)}</strong>
+          ${item.discount ? `<small>${t("afterLineDiscount")}</small>` : ""}</span>
       </div>`).join("")}</div>`;
     }
     target.hidden = false;
@@ -426,16 +824,47 @@ async function showDetails(button) {
   }
 }
 
-$("language").addEventListener("click", () => {
-  language = language === "en" ? "he" : "en";
+$("language").addEventListener("change", (event) => {
+  language = event.target.value;
   try { localStorage.setItem("shekel-language", language); } catch {}
   applyLanguage();
   render();
 });
+$("theme").addEventListener("change", (event) => {
+  themePreference = event.target.value;
+  try { localStorage.setItem("shekel-theme", themePreference); } catch {}
+  applyTheme();
+});
+$("model-options").addEventListener("change", (event) => {
+  if (event.target.name !== "scan-model") return;
+  scanModel = event.target.value;
+  try { localStorage.setItem("shekel-scan-model", scanModel); } catch {}
+  showScanModel();
+});
+systemTheme.addEventListener("change", applyTheme);
 $("previous").addEventListener("click", () => shiftMonth(-1));
 $("next").addEventListener("click", () => shiftMonth(1));
-$("month").addEventListener("change", (event) => {
-  if (/^\d{4}-\d{2}$/.test(event.target.value)) { month = event.target.value; render(); }
+$("month").addEventListener("click", openMonthPicker);
+$("close-month-picker").addEventListener("click", () => monthPicker.close());
+$("previous-year").addEventListener("click", () => updatePickerYear(pickerYear - 1));
+$("next-year").addEventListener("click", () => updatePickerYear(pickerYear + 1));
+$("picker-year").addEventListener("change", (event) => updatePickerYear(event.target.valueAsNumber));
+$("picker-year").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") updatePickerYear(event.target.valueAsNumber);
+});
+$("month-options").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-month]");
+  if (button) selectMonth(pickerMonth(button.dataset.month));
+});
+$("current-month").addEventListener("click", () => selectMonth(localDate().slice(0, 7)));
+monthPicker.addEventListener("close", () => {
+  if (!$("month-toolbar").hidden) $("month").focus({preventScroll: true});
+});
+monthPicker.addEventListener("click", (event) => {
+  if (event.target !== monthPicker) return;
+  const bounds = monthPicker.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right
+      || event.clientY < bounds.top || event.clientY > bounds.bottom) monthPicker.close();
 });
 $("view").addEventListener("click", (event) => {
   const button = event.target.closest("button");
@@ -443,30 +872,69 @@ $("view").addEventListener("click", (event) => {
   if (button?.matches("[data-receipt], [data-product]")) showDetails(button);
 });
 $("add").addEventListener("click", openCapture);
-$("close").addEventListener("click", () => editor.close());
-editor.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
+$("close").addEventListener("click", dismissEditor);
+editor.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  if (!saving) dismissEditor();
+});
 editor.addEventListener("close", resetEditor);
 $("manual").addEventListener("click", () => { message($("editor-error")); openReview(); });
 $("camera").addEventListener("change", (event) => scanFile(event.target));
 $("upload").addEventListener("change", (event) => scanFile(event.target));
-$("photo-preview").addEventListener("load", () => { $("photo-preview").hidden = false; });
+$("photo-preview").addEventListener("load", () => {
+  if (!photoURL || !editor.open) return;
+  $("photo-stage").hidden = false;
+  rememberPreview();
+});
 $("add-item").addEventListener("click", () => {
   if ($("items").children.length >= 300) return;
-  addItem().querySelector("input").focus();
+  const row = addItem();
+  row.classList.add("new-row");
+  row.querySelector('[data-field="name"]').focus();
   validateTotal();
+  rememberDraft();
 });
 $("items").addEventListener("click", (event) => {
   const remove = event.target.closest("[data-remove]");
   if (!remove) return;
-  remove.closest(".item").remove();
+  const row = remove.closest(".item");
+  const neighbor = row.nextElementSibling || row.previousElementSibling;
+  row.remove();
+  (neighbor?.querySelector("[data-remove]") || $("add-item")).focus();
   validateTotal();
+  rememberDraft();
+});
+$("add-payment").addEventListener("click", () => {
+  if ($("payments").children.length >= maxPayments) return;
+  const row = addPayment();
+  row.classList.add("new-row");
+  row.querySelector("select").focus();
+  rememberDraft();
+});
+$("payments").addEventListener("click", (event) => {
+  const remove = event.target.closest("[data-remove-payment]");
+  if (!remove) return;
+  const row = remove.closest(".payment-row");
+  const neighbor = row.nextElementSibling || row.previousElementSibling;
+  row.remove();
+  $("add-payment").disabled = false;
+  (neighbor?.querySelector("[data-remove-payment]") || $("add-payment")).focus();
+  rememberDraft();
 });
 $("review").addEventListener("input", (event) => {
-  if (event.target.id !== "accept") $("accept").checked = false;
+  if (event.target.id !== "accept" && !event.target.closest(".receipt-fields")) $("accept").checked = false;
   validateTotal();
+  rememberDraft();
 });
+$("review").addEventListener("invalid", (event) => {
+  const panel = event.target.closest(".receipt-fields");
+  if (panel) panel.open = true;
+}, true);
 $("review").addEventListener("submit", submit);
 window.addEventListener("hashchange", render);
+applyTheme();
 applyLanguage();
 render();
+loadScanModels();
+restoreDraft();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

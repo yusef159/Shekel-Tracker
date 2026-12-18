@@ -5,7 +5,7 @@ services:
     env_file:
       - ${SHEKEL_CONFIG:-.env}
     environment:
-      SHEKEL_REQUIRE_AUTH: "1"
+      SHEKEL_REQUIRE_AUTH: "${SHEKEL_REQUIRE_AUTH:-1}"
       SHEKEL_DATABASE: /data/shekel.sqlite3
     ports:
       - "127.0.0.1:8765:8000"

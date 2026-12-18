@@ -10,15 +10,61 @@ from pathlib import Path
 
 
 CATEGORIES = {
+    # Match specific product types before broad categories such as produce and household.
+    "frozen": (
+        r"קפוא|מוקפא|גליד[הת]|גלידות|ארטיק|קרטיב|סורבה|פיצה משפחתית|"
+        r"\bfrozen\b|\bice creams?\b|\bpopsicles?\b|\bsorbet\b"
+    ),
+    "baby_pets": (
+        r"חיתול|טיטולים|תמ ל|מטרנה|סימילאק|נוטרילון|תחליף חלב|מזון לתינוק|מגבונים לתינוק|"
+        r"(?:מזון|אוכל|חטיף|חטיפים) (?:לחיות|לכלב|לחתול)|חול לחתול|"
+        r"\b(?:diapers?|nappies|baby formula|infant formula|baby food|baby wipes|"
+        r"(?:pet|dog|cat) (?:food|treats?)|cat litter)\b"
+    ),
+    "snacks": (
+        r"עוגי(?:ה|ות|ית)|אוראו|קרקר|(?<!חלב )(?<!בטעם )שוקולד|חטיף|חטיפי|חטיפים|ממתק|סוכריות|"
+        r"במבה|ביסלי|תפוצ יפס|צ יפס|\b(?:cookies?|oreos?|crackers?|chocolate(?! milk)|snacks?|candy|candies|chips)\b"
+    ),
+    "cleaning": (
+        r"כביסה|מרכך (?:כביסה|בדים)|סבון כלים|נוזל כלים|מדיח|אקונומיקה|מטלית|מטליות|"
+        r"(?:ניקוי|מנקה|חומר ניקוי) (?:רצפות|חלונות|אסלות|משטחים)|"
+        r"\b(?:laundry|fabric softener|dish soap|dish detergent|dishwashing|dishwasher|bleach|"
+        r"cleaning wipes|cleaning cloths?)\b"
+    ),
+    "personal_care": (
+        r"סבון|שמפו|מרכך שיער|משחת שיניים|מברשת שיניים|דאודורנט|קרם (?:ידיים|גוף|פנים)|"
+        r"תחליב גוף|ג ל רחצה|קצף גילוח|\b(?:soap|shampoo|hair conditioner|toothpaste|"
+        r"toothbrush(?:es)?|deodorant|body wash|body lotion|hand cream|shaving foam)\b"
+    ),
+    "disposables": (
+        r"חד פעמי|שקיות (?:מזון|אוכל|הקפאה|סנדוויץ|כריכים)|נייר (?:כסף|אפייה|אפיה|אלומיניום)|"
+        r"(?:כוסות|צלחות) (?:פלסטיק|נייר)|ניילון נצמד|\b(?:disposable|food bags?|sandwich bags?|freezer bags?|"
+        r"alumini?um foil|tin foil|baking paper|parchment paper|cling film|plastic wrap)\b"
+    ),
+    "deli": (
+        r"(?<!גרגרי )(?<!גרגירי )\bחומוס\b(?! (?:יבש|משומר|גרגרים))|"
+        r"טחינ|סלט|נקניק|פסטרמה|זית(?:ים|י)\b|"
+        r"\b(?:hummus|houmous|tahini|salad|sausages?|salami|pastrami|olives)\b"
+    ),
     "produce": r"ירק|פירות|עגבני|מלפפון|תפוח|בננ|אבוקדו|בצל|גזר|פלפל|חסה|לימון|תות|תפוז|apple|banana|tomato|onion|carrot|cucumber|lettuce|berries|pepper|avocado",
     "dairy": r"חלב|יוגורט|גבינ|קוטג|ביצי|חמאה|שמנת|milk|yogurt|cheese|cottage|eggs|butter|cream",
     "bakery": r"לחם|פית[הו]|חל[הו]|לחמני|בייגל|מאפה|bread|pita|bagel|rolls|croissant",
-    "protein": r"עוף|בקר|טונה|סלמון|בשר|שניצל|פסטרמה|דג|chicken|beef|tuna|salmon|meat|fish",
-    "pantry": r"אורז|קמח|פסטה|שמן|שיבולת|טחינ|סוכר|מלח|קפה|תה ירוק|קטניות|rice|flour|pasta|olive oil|oats|tahini|sugar|coffee|beans",
+    "protein": r"עוף|בקר|טונה|סלמון|בשר|שניצל|דג|chicken|beef|tuna|salmon|meat|fish",
+    "pantry": r"אורז|קמח|פסטה|שמן|שיבולת|סוכר|מלח|קפה|תה ירוק|קטניות|חומוס|rice|flour|pasta|olive oil|oats|sugar|coffee|beans|chickpeas",
     "drinks": r"מיץ|מים מינרל|משקה|סודה|יין|בירה|juice|sparkling water|soda|wine|beer",
-    "household": r"ניקוי|סבון|נייר טואלט|שקיות אשפה|כביסה|soap|detergent|toilet paper|cleaner|trash bags",
+    "household": r"ניקוי|נייר טואלט|שקיות אשפה|detergent|toilet paper|cleaner|trash bags",
 }
 CATEGORY_NAMES = tuple(CATEGORIES) + ("other",)
+RECEIPT_TEXT_FIELDS = {
+    "store_address": 240, "store_phone": 48, "receipt_number": 80,
+    "tax_invoice_number": 80, "cashier": 120,
+}
+RECEIPT_MONEY_FIELDS = ("subtotal", "tax_total", "discount_total", "amount_paid", "change")
+PAYMENT_METHODS = ("cash", "credit_card", "debit_card", "card", "mobile_payment", "gift_card",
+                   "voucher", "check", "bank_transfer", "other")
+PURCHASE_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?")
+ITEM_BARCODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,31}")
+MAX_PAYMENTS = 20
 
 
 class ValidationError(Exception):
@@ -52,6 +98,10 @@ CREATE TABLE IF NOT EXISTS products (
     name_key TEXT NOT NULL UNIQUE,
     category TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS receipt_metadata (
+    receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id),
+    data TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS items (
     id INTEGER PRIMARY KEY,
     receipt_id INTEGER NOT NULL REFERENCES receipts(id),
@@ -59,6 +109,9 @@ CREATE TABLE IF NOT EXISTS items (
     name TEXT NOT NULL,
     category TEXT NOT NULL,
     quantity TEXT NOT NULL,
+    quantity_unit TEXT,
+    unit_price INTEGER,
+    barcode TEXT,
     amount INTEGER NOT NULL,
     discount INTEGER NOT NULL
 );
@@ -90,6 +143,11 @@ def initialize(path):
     with connect(path) as db:
         db.execute("PRAGMA journal_mode = WAL")
         db.executescript(SCHEMA)
+        db.execute("BEGIN IMMEDIATE")
+        columns = {column["name"] for column in db.execute("PRAGMA table_info(items)")}
+        for name, kind in (("quantity_unit", "TEXT"), ("unit_price", "INTEGER"), ("barcode", "TEXT")):
+            if name not in columns:
+                db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
 
 
 def _decimal(value, places, maximum, error):
@@ -114,6 +172,51 @@ def _name(raw, error):
     return " ".join(raw.split())
 
 
+def _receipt_metadata(raw):
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValidationError("invalid_receipt_details")
+
+    metadata = {}
+    for field, maximum in RECEIPT_TEXT_FIELDS.items():
+        value = raw.get(field)
+        if value is None:
+            continue
+        if not isinstance(value, str) or len(value.strip()) > maximum:
+            raise ValidationError("invalid_receipt_details")
+        if value := " ".join(value.split()):
+            metadata[field] = value
+    if (purchased_at := raw.get("purchase_time")) not in (None, ""):
+        if not isinstance(purchased_at, str) or not PURCHASE_TIME.fullmatch(purchased_at):
+            raise ValidationError("invalid_purchase_time")
+        metadata["purchase_time"] = purchased_at
+    for field in RECEIPT_MONEY_FIELDS:
+        if (value := raw.get(field)) not in (None, ""):
+            metadata[field] = _cents(value)
+
+    payments = raw.get("payments", [])
+    if not isinstance(payments, list) or len(payments) > MAX_PAYMENTS:
+        raise ValidationError("invalid_payment")
+    recorded_payments = []
+    for payment in payments:
+        if not isinstance(payment, dict):
+            raise ValidationError("invalid_payment")
+        method = payment.get("method")
+        if method in (None, ""):
+            method = None
+        elif method not in PAYMENT_METHODS:
+            raise ValidationError("invalid_payment")
+        amount = payment.get("amount")
+        if amount in (None, ""):
+            amount = None
+        if method is not None or amount is not None:
+            recorded_payments.append({"method": method, "amount": _cents(amount) if amount is not None else None})
+    if recorded_payments:
+        metadata["payments"] = recorded_payments
+    return metadata
+
+
 def save(path, draft):
     if not isinstance(draft, dict):
         raise ValidationError("invalid_receipt")
@@ -127,6 +230,7 @@ def save(path, draft):
         raise ValidationError("invalid_date") from exc
     total = _cents(draft.get("total"))
     discount = _cents(draft.get("discount", 0))
+    metadata = _receipt_metadata(draft.get("metadata"))
     raw_items = draft.get("items")
     if not isinstance(raw_items, list) or not 1 <= len(raw_items) <= 300:
         raise ValidationError("invalid_items")
@@ -138,13 +242,25 @@ def save(path, draft):
         quantity = _decimal(raw.get("quantity"), 3, 100_000, "invalid_quantity")
         if quantity <= 0:
             raise ValidationError("invalid_quantity")
+        quantity_unit = raw.get("quantity_unit")
+        if quantity_unit == "":
+            quantity_unit = None
+        if quantity_unit not in (None, "piece", "kg"):
+            raise ValidationError("invalid_quantity_unit")
+        raw_rate = raw.get("unit_price")
+        unit_price = None if raw_rate in (None, "") else _cents(raw_rate)
+        barcode = raw.get("barcode")
+        if barcode == "":
+            barcode = None
+        if barcode is not None and (not isinstance(barcode, str) or not ITEM_BARCODE.fullmatch(barcode)):
+            raise ValidationError("invalid_barcode")
         amount = _cents(raw.get("amount"))
         line_discount = _cents(raw.get("discount", 0))
         if line_discount > amount:
             raise ValidationError("invalid_discount")
         chosen_category = raw.get("category")
         category = chosen_category if chosen_category in CATEGORY_NAMES else None
-        items.append((name, category, str(quantity), amount, line_discount))
+        items.append((name, category, str(quantity), amount, line_discount, quantity_unit, unit_price, barcode))
     subtotal = sum(item[3] - item[4] for item in items)
     if discount > subtotal:
         raise ValidationError("invalid_discount")
@@ -154,7 +270,13 @@ def save(path, draft):
 
     with connect(path) as db:
         if request_id:
-            fingerprint = hashlib.sha256(json.dumps([merchant, purchased_on, total, discount, items]).encode()).hexdigest()
+            # Receipts submitted by older clients keep their original retry fingerprint.
+            fingerprint_items = [item[:-1] if item[-1] is None else item for item in items]
+            fingerprint_items = [item[:5] if item[5:] == (None, None) else item for item in fingerprint_items]
+            fingerprint_data = [merchant, purchased_on, total, discount, fingerprint_items]
+            if metadata:
+                fingerprint_data.append(metadata)
+            fingerprint = hashlib.sha256(json.dumps(fingerprint_data).encode()).hexdigest()
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT fingerprint,receipt_id FROM save_requests WHERE request_id=?",
                                   (request_id,)).fetchone()
@@ -166,7 +288,9 @@ def save(path, draft):
             "INSERT INTO receipts(merchant,merchant_key,purchased_on,total,discount,adjustment) VALUES(?,?,?,?,?,?)",
             (merchant, normalize(merchant), purchased_on, total, discount, adjustment),
         ).lastrowid
-        for name, category, quantity, amount, line_discount in items:
+        if metadata:
+            db.execute("INSERT INTO receipt_metadata(receipt_id,data) VALUES(?,?)", (receipt, json.dumps(metadata)))
+        for name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode in items:
             key = normalize(name)
             product = db.execute("SELECT id,category FROM products WHERE name_key=?", (key,)).fetchone()
             category = category or (product["category"] if product else categorize(name))
@@ -176,8 +300,11 @@ def save(path, draft):
             else:
                 product_id = db.execute("INSERT INTO products(name,name_key,category) VALUES(?,?,?)",
                                         (name, key, category)).lastrowid
-            db.execute("INSERT INTO items(receipt_id,product_id,name,category,quantity,amount,discount) VALUES(?,?,?,?,?,?,?)",
-                       (receipt, product_id, name, category, quantity, amount, line_discount))
+            db.execute(
+                """INSERT INTO items(receipt_id,product_id,name,category,quantity,amount,discount,quantity_unit,unit_price,barcode)
+                VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (receipt, product_id, name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode),
+            )
         if request_id:
             db.execute("INSERT INTO save_requests(request_id,fingerprint,receipt_id) VALUES(?,?,?)",
                        (request_id, fingerprint, receipt))
@@ -190,7 +317,9 @@ def detail(path, receipt_id):
         if receipt is None:
             return None
         items = db.execute("SELECT * FROM items WHERE receipt_id=? ORDER BY id", (receipt_id,))
-        return {**dict(receipt), "items": [dict(item) for item in items]}
+        metadata = db.execute("SELECT data FROM receipt_metadata WHERE receipt_id=?", (receipt_id,)).fetchone()
+        return {**dict(receipt), "items": [dict(item) for item in items],
+                "metadata": json.loads(metadata["data"]) if metadata else {}}
 
 
 def journal(path, month):
@@ -231,7 +360,7 @@ def products(path, query):
 def prices(path, product_id):
     with connect(path) as db:
         rows = db.execute(
-            """SELECT r.purchased_on, r.merchant, i.quantity, i.amount, i.discount
+            """SELECT r.purchased_on, r.merchant, i.quantity, i.quantity_unit, i.unit_price, i.amount, i.discount
             FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
             WHERE i.product_id=? ORDER BY r.purchased_on DESC, i.id DESC LIMIT 100""", (product_id,),
         )

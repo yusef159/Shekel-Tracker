@@ -20,10 +20,8 @@
       <a href="#overview" data-nav="overview"><i class="icon grid"></i><span data-t="overview">Overview</span></a>
       <a href="#receipts" data-nav="receipts"><i class="icon receipt"></i><span data-t="receipts">Receipts</span></a>
       <a href="#products" data-nav="products"><i class="icon box"></i><span data-t="products">Products</span></a>
+      <a href="#settings" data-nav="settings"><span class="settings-icon" aria-hidden="true">⚙︎</span><span data-t="settings">Settings</span></a>
     </nav>
-    <div class="sidebar-footer">
-      <button type="button" class="language" id="language"><i class="icon globe"></i><span>עברית</span></button>
-    </div>
   </aside>
   <main>
     <header class="topbar">
@@ -34,14 +32,57 @@
     <section id="month-toolbar" class="month-toolbar">
       <div class="month-control">
         <button type="button" class="icon-button" id="previous" data-aria="previous" aria-label="Previous month"><i class="icon left"></i></button>
-        <label class="month-label"><i class="icon calendar"></i><span id="month-label"></span><input type="month" id="month" data-aria="month" aria-label="Month"></label>
+        <button type="button" class="button month-trigger" id="month" aria-haspopup="dialog" aria-controls="month-picker" aria-labelledby="month-picker-title month-label"><i class="icon calendar" aria-hidden="true"></i><span id="month-label"></span></button>
         <button type="button" class="icon-button" id="next" data-aria="next" aria-label="Next month"><i class="icon right"></i></button>
       </div>
       <p class="toolbar-note" data-t="currency">Amounts in Israeli shekels</p>
     </section>
     <p id="page-error" class="error" role="alert" hidden></p>
     <div id="view" aria-live="polite"></div>
+    <section id="settings" class="settings" hidden>
+      <section class="card settings-card" aria-labelledby="display-settings-title">
+        <h2 id="display-settings-title" data-t="displaySettings">Display</h2>
+        <div class="settings-display">
+          <div class="settings-row">
+            <span id="language-label" data-t="languageLabel">Language</span>
+            <div id="language" class="settings-toggle" role="radiogroup" aria-labelledby="language-label" dir="ltr">
+              <label><input type="radio" name="display-language" value="en" checked><span lang="en">English</span></label>
+              <label><input type="radio" name="display-language" value="he"><span lang="he">עברית</span></label>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span id="theme-label" data-t="appearance">Appearance</span>
+            <div id="theme" class="settings-toggle theme-toggle" role="radiogroup" aria-labelledby="theme-label" dir="ltr">
+              <label><input type="radio" name="display-theme" value="light" data-aria="lightMode" aria-label="Light mode" checked><span aria-hidden="true">☀︎</span></label>
+              <label><input type="radio" name="display-theme" value="dark" data-aria="darkMode" aria-label="Dark mode"><span aria-hidden="true">☾</span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="card settings-card" aria-labelledby="scan-model-title">
+        <h2 id="scan-model-title" data-t="scanModel">Receipt scanning model</h2>
+        <div id="model-options" class="model-options" role="radiogroup" aria-labelledby="scan-model-title"></div>
+        <p id="model-status" class="hint" role="status"></p>
+      </section>
+    </section>
   </main>
+  <p id="receipt-notice" class="receipt-notice" role="status" aria-live="polite"></p>
+
+  <dialog id="month-picker" class="month-picker" aria-labelledby="month-picker-title">
+    <div class="dialog-header">
+      <h2 id="month-picker-title" data-t="chooseMonth">Choose month</h2>
+      <button type="button" class="icon-button" id="close-month-picker" data-aria="close" aria-label="Close"><i class="icon close" aria-hidden="true"></i></button>
+    </div>
+    <div class="month-picker-body">
+      <div class="picker-year-control">
+        <button type="button" class="icon-button" id="previous-year" data-aria="previousYear" aria-label="Previous year"><i class="icon left" aria-hidden="true"></i></button>
+        <input id="picker-year" type="number" inputmode="numeric" min="1" max="9999" step="1" dir="ltr" data-aria="year" aria-label="Year">
+        <button type="button" class="icon-button" id="next-year" data-aria="nextYear" aria-label="Next year"><i class="icon right" aria-hidden="true"></i></button>
+      </div>
+      <div id="month-options" class="month-options" role="group" data-aria="months" aria-label="Months"></div>
+      <button type="button" class="button secondary current-month" id="current-month" data-t="currentMonth">This month</button>
+    </div>
+  </dialog>
 
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="dialog-header">
@@ -58,25 +99,56 @@
             <label class="button primary"><input type="file" id="camera" accept="image/*" capture="environment"><i class="icon camera"></i><span data-t="take">Take photo</span></label>
             <label class="button secondary"><input type="file" id="upload" accept="image/*,.heic,.heif"><i class="icon upload"></i><span data-t="upload">Upload photo</span></label>
           </div>
-          <p class="privacy-note" data-t="privacy">Photos are sent to Azure for scanning. Shekel Tracker does not save the image.</p>
+          <p class="privacy-note" id="scan-model-note" data-t="privacy">The selected provider processes the photo. Shekel Tracker does not save it on the server.</p>
         </div>
         <button type="button" class="link-button" id="manual" data-t="manual">Enter manually</button>
       </section>
-      <p id="scan-status" role="status" hidden></p>
+      <div class="scan-feedback">
+        <span class="scan-indicator" aria-hidden="true"><i class="icon receipt"></i></span>
+        <div class="scan-copy">
+          <p id="scan-status" role="status" hidden></p>
+          <p class="scan-hint" data-t="scanHint">Reading the items, prices, and totals. This can take a moment.</p>
+          <div class="scan-track" aria-hidden="true"><span></span></div>
+        </div>
+      </div>
       <p id="editor-error" class="error" role="alert" hidden></p>
-      <img id="photo-preview" alt="" hidden>
+      <div id="photo-stage" class="photo-stage" hidden><img id="photo-preview" alt=""></div>
       <form id="review" hidden>
+        <p class="receipt-item-count"><i class="icon box" aria-hidden="true"></i><span id="review-item-count" role="status"></span></p>
         <div class="review-fields">
           <label><span data-t="store">Supermarket</span><input id="merchant" maxlength="160" required dir="auto" autocomplete="off"></label>
           <label><span data-t="date">Purchase date</span><input id="date" type="date" required></label>
           <label><span data-t="receiptTotal">Receipt total (₪)</span><input id="total" type="number" inputmode="decimal" min="0" step=".01" required></label>
           <label><span data-t="receiptDiscount">Receipt-wide discount (₪)</span><input id="discount" type="number" inputmode="decimal" min="0" step=".01" value="0"></label>
         </div>
+        <details id="receipt-metadata" class="receipt-fields">
+          <summary data-t="receiptDetails">Store and receipt details</summary>
+          <div class="review-fields">
+            <label class="receipt-address"><span data-t="storeAddress">Store address</span><input data-receipt-field="store_address" maxlength="240" dir="auto" autocomplete="off"></label>
+            <label><span data-t="storePhone">Store phone</span><input data-receipt-field="store_phone" type="tel" maxlength="48" dir="ltr" autocomplete="off"></label>
+            <label><span data-t="purchaseTime">Purchase time</span><input data-receipt-field="purchase_time" type="time" step="1"></label>
+            <label><span data-t="receiptNumber">Receipt number</span><input data-receipt-field="receipt_number" maxlength="80" dir="auto" autocomplete="off"></label>
+            <label><span data-t="taxInvoiceNumber">Tax invoice number</span><input data-receipt-field="tax_invoice_number" maxlength="80" dir="auto" autocomplete="off"></label>
+            <label><span data-t="cashier">Cashier</span><input data-receipt-field="cashier" maxlength="120" dir="auto" autocomplete="off"></label>
+          </div>
+        </details>
+        <details id="payment-metadata" class="receipt-fields">
+          <summary data-t="paymentDetails">Payment and tax details</summary>
+          <div class="review-fields">
+            <label><span data-t="printedSubtotal">Printed subtotal (₪)</span><input data-receipt-field="subtotal" type="number" inputmode="decimal" min="0" step=".01"></label>
+            <label><span data-t="taxTotal">VAT amount (₪)</span><input data-receipt-field="tax_total" type="number" inputmode="decimal" min="0" step=".01"></label>
+            <label><span data-t="discountTotal">Printed total savings (₪)</span><input data-receipt-field="discount_total" type="number" inputmode="decimal" min="0" step=".01"></label>
+            <label><span data-t="amountPaid">Amount paid or tendered (₪)</span><input data-receipt-field="amount_paid" type="number" inputmode="decimal" min="0" step=".01"></label>
+            <label><span data-t="cashChange">Change returned (₪)</span><input data-receipt-field="change" type="number" inputmode="decimal" min="0" step=".01"></label>
+          </div>
+          <div class="card-heading payment-heading"><h3 data-t="payments">Payments</h3><button type="button" class="button secondary" id="add-payment"><i class="icon plus" aria-hidden="true"></i><span data-t="addPayment">Add payment</span></button></div>
+          <div id="payments"></div>
+        </details>
         <div class="card-heading review-heading"><h3 data-t="lineItems">Line items</h3><button type="button" class="button secondary" id="add-item"><i class="icon plus"></i><span data-t="addItem">Add item</span></button></div>
         <div id="items"></div>
         <div id="validation" class="validation"></div>
         <label id="accept-row" class="check-label" hidden><input type="checkbox" id="accept"><span data-t="accept">Save with this difference as an adjustment</span></label>
-        <div class="form-footer"><button type="submit" class="button primary" id="save" data-t="save">Save receipt</button></div>
+        <div class="form-footer"><button type="submit" class="button primary" id="save"><span class="save-spinner" aria-hidden="true"></span><span id="save-label" data-t="save">Save receipt</span></button></div>
       </form>
       <div id="details" hidden></div>
     </div>

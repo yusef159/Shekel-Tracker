@@ -1,6 +1,7 @@
 import hmac
 import os
 from datetime import date
+from functools import partial
 from pathlib import Path
 
 import click
@@ -16,6 +17,7 @@ def create_app(config=None):
         PASSWORD=os.getenv("SHEKEL_PASSWORD", ""),
         USERNAME=os.getenv("SHEKEL_USERNAME", "shekel"),
         REQUIRE_AUTH=os.getenv("SHEKEL_REQUIRE_AUTH") == "1",
+        OCR_PROVIDER=ocr.MistralReceiptProvider,
         MAX_CONTENT_LENGTH=16 * 1024 * 1024,
     )
     if config:
@@ -66,13 +68,25 @@ def create_app(config=None):
             db.execute("SELECT 1 FROM receipts LIMIT 1").fetchone()
         return jsonify(status="ok")
 
+    @app.get("/api/scan/models")
+    def scan_models():
+        return jsonify(models=[
+            {"id": model, "name": name, "provider": provider, "configured": bool(os.getenv(key_env, "").strip())}
+            for model, (name, provider, key_env) in ocr.SCAN_MODELS.items()
+        ], default=ocr.MistralReceiptProvider.model)
+
     @app.post("/api/scan")
     def scan():
         image = request.files.get("receipt")
         if not image:
             return jsonify(error="image_format"), 400
+        model = request.form.get("model", ocr.MistralReceiptProvider.model)
+        if model not in ocr.SCAN_MODELS:
+            return jsonify(error="invalid_scan_model"), 400
+        provider_factory = (app.config["OCR_PROVIDER"] if model == ocr.MistralReceiptProvider.model
+                            else partial(ocr.GeminiReceiptProvider, model))
         try:
-            draft = ocr.scan(image.read(), app.config.get("OCR_PROVIDER", ocr.AzureReceiptProvider))
+            draft = ocr.scan(image.read(), provider_factory)
         except ocr.ScanUnavailable as error:
             return jsonify(error=str(error)), 503
         except ocr.ScanError as error:

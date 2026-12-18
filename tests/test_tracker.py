@@ -1,12 +1,14 @@
 import base64
 import io
+import json
 import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from PIL import Image, ImageDraw
+import requests
+from PIL import Image, ImageDraw, ImageFont
 
 from shekel import create_app, ocr, storage
 
@@ -22,13 +24,22 @@ def photo():
     return buffer.getvalue()
 
 
-HEBREW_TEXT = """שופרסל דיל
-תאריך 21/05/2026
-חלב 3% 6.90
-מלפפון 2 x 4.50 9.00
-הנחה 1.00-
-סה״כ לתשלום 14.90
-"""
+HEBREW_ANNOTATION = {
+    "merchant": "שופרסל דיל", "date": "2026-05-21", "total": "14.90", "discount": "1.00",
+    "items": [
+        {"name": "חלב 3%", "barcode": "012345678905", "quantity": "1", "quantity_unit": "piece", "unit_price": None,
+         "gross_amount": "6.90", "net_amount": None, "discount": None},
+        {"name": "מלפפון", "quantity": "2", "quantity_unit": "piece", "unit_price": "4.50",
+         "gross_amount": None, "net_amount": None, "discount": None},
+    ],
+}
+RECEIPT_METADATA = {
+    "store_address": "הרצל 12, חיפה", "store_phone": "04-1234567",
+    "receipt_number": "000014", "tax_invoice_number": "TX-018", "purchase_time": "9:15:32",
+    "cashier": "נועה", "subtotal": "15.90", "tax_total": "2.27", "discount_total": "-1.00",
+    "amount_paid": "15.90", "change": "1.00",
+    "payments": [{"method": "cash", "amount": "10.00"}, {"method": "credit_card", "amount": "5.90"}],
+}
 
 
 class TrackerTests(unittest.TestCase):
@@ -41,7 +52,7 @@ class TrackerTests(unittest.TestCase):
         self.headers = {"X-Shekel-Request": "1"}
 
     def draft(self):
-        return ocr.adapt({"content": HEBREW_TEXT})
+        return ocr._draft_from_annotation(HEBREW_ANNOTATION)
 
     def save(self, draft):
         return self.client.post("/api/receipts", json=draft, headers=self.headers)
@@ -49,7 +60,7 @@ class TrackerTests(unittest.TestCase):
     def test_hebrew_fixture_validates_saves_and_aggregates(self):
         draft = self.draft()
         self.assertEqual((draft["merchant"], draft["date"], draft["total"]), ("שופרסל דיל", "2026-05-21", "14.90"))
-        self.assertEqual([item["quantity"] for item in draft["items"]], [1, "2"])
+        self.assertEqual([item["quantity"] for item in draft["items"]], ["1", "2"])
         saved = self.save(draft)
         self.assertEqual(saved.status_code, 201, saved.json)
         journal = self.client.get("/api/journal?month=2026-05").json
@@ -61,27 +72,105 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/journal?month=2026-06").json["total"], 0)
         product, = self.client.get("/api/products?q=מלפפון").json
         price, = self.client.get(f"/api/products/{product['id']}/prices").json
-        self.assertEqual((price["amount"], price["quantity"]), (900, "2"))
+        self.assertEqual((price["amount"], price["quantity"], price["quantity_unit"], price["unit_price"]),
+                         (900, "2", "piece", 450))
         details = self.client.get(f"/api/receipts/{saved.json['id']}").json
         self.assertEqual(details["items"][0]["name"], "חלב 3%")
+        self.assertEqual(details["items"][0]["barcode"], "012345678905")
+        self.assertIsNone(details["items"][0]["unit_price"])
+        self.assertIsNone(details["items"][1]["barcode"])
 
-    def test_structured_receipt_uses_currency_and_item_discount(self):
-        def field(value):
-            return {"valueCurrency": {"amount": value}}
-
-        result = {"content": "הנחה 2.00-", "documents": [{"fields": {
-            "MerchantName": {"valueString": "מחסני השוק"},
-            "TransactionDate": {"valueDate": "2026-05-21"},
-            "Total": field(10),
-            "Items": {"valueArray": [{"valueObject": {
-                "Description": {"valueString": "יוגורט"}, "Quantity": {"valueNumber": 2},
-                "Price": field(6), "TotalPrice": field(10), "DiscountAmount": field(2)
-            }}]}
-        }}]}
-        draft = ocr.adapt(result)
+    def test_structured_receipt_preserves_weight_and_item_discount(self):
+        annotation = {
+            "merchant": "מחסני השוק", "date": "21/05/2026", "total": "10,00", "discount": None,
+            "items": [{"name": "\u200fעגבניות", "quantity": "0.750", "quantity_unit": "kg", "unit_price": "16",
+                       "gross_amount": None, "net_amount": "10.00", "discount": "2.00"}],
+        }
+        draft = ocr._draft_from_annotation(annotation)
         self.assertEqual(draft["discount"], "0.00")
-        self.assertEqual(draft["items"][0]["amount"], "12.00")
-        self.assertEqual(self.save(draft).status_code, 201)
+        self.assertEqual(draft["date"], "2026-05-21")
+        self.assertEqual(draft["items"][0], {"name": "עגבניות", "barcode": None, "quantity": "0.75", "quantity_unit": "kg",
+                                           "unit_price": "16.00", "amount": "12.00", "discount": "2.00"})
+        saved = self.save(draft)
+        self.assertEqual(saved.status_code, 201)
+        details = self.client.get(f"/api/receipts/{saved.json['id']}").json
+        item, = details["items"]
+        self.assertEqual((item["quantity"], item["quantity_unit"], item["unit_price"], item["amount"], item["discount"]),
+                         ("0.75", "kg", 1600, 1200, 200))
+
+    def test_four_pieces_keep_printed_price_and_line_total_separate(self):
+        draft = {
+            "merchant": "מכולת", "date": "2026-05-21", "total": "13.00",
+            "items": [{"name": "לחמניות", "quantity": "4", "quantity_unit": "piece",
+                       "unit_price": "3.50", "amount": "14.00", "discount": "1.00"}],
+        }
+        saved = self.save(draft)
+        self.assertEqual(saved.status_code, 201, saved.json)
+        item, = self.client.get(f"/api/receipts/{saved.json['id']}").json["items"]
+        self.assertEqual((item["quantity"], item["quantity_unit"], item["unit_price"], item["amount"]),
+                         ("4", "piece", 350, 1400))
+        self.assertEqual(self.client.get("/api/journal?month=2026-05").json["total"], 1300)
+        draft["items"][0]["quantity_unit"] = "pound"
+        self.assertEqual(self.save(draft).json["error"], "invalid_quantity_unit")
+
+    def test_migration_keeps_legacy_receipt_items_with_unknown_units_and_rates(self):
+        legacy_path = self.database.parent / "legacy.sqlite3"
+        with sqlite3.connect(legacy_path) as db:
+            db.executescript(storage.SCHEMA.replace("    quantity_unit TEXT,\n    unit_price INTEGER,\n    barcode TEXT,\n", ""))
+            db.execute("DROP TABLE receipt_metadata")
+            db.execute("INSERT INTO receipts VALUES (1, 'Market', 'market', '2026-05-21', 690, 0, 0)")
+            db.execute("INSERT INTO products VALUES (1, 'Milk', 'milk', 'dairy')")
+            db.execute("INSERT INTO items VALUES (1, 1, 1, 'Milk', 'dairy', '1', 690, 0)")
+        storage.initialize(legacy_path)
+        storage.initialize(legacy_path)
+        item, = storage.detail(legacy_path, 1)["items"]
+        self.assertEqual((item["quantity"], item["amount"], item["quantity_unit"], item["unit_price"]),
+                         ("1", 690, None, None))
+        self.assertIsNone(item["barcode"])
+        self.assertEqual(storage.detail(legacy_path, 1)["metadata"], {})
+        self.assertEqual(storage.prices(legacy_path, 1)[0]["amount"], 690)
+
+    def test_extracted_receipt_metadata_and_split_payments_are_saved(self):
+        draft = ocr._draft_from_annotation({**HEBREW_ANNOTATION, "metadata": RECEIPT_METADATA})
+        self.assertEqual(draft["metadata"]["purchase_time"], "09:15:32")
+        self.assertEqual(draft["metadata"]["discount_total"], "1.00")
+        draft["requestId"] = "b" * 32
+        saved = self.save(draft)
+        self.assertEqual(saved.status_code, 201, saved.json)
+        self.assertEqual(self.save(draft).json, saved.json)
+
+        response = self.client.get(f"/api/receipts/{saved.json['id']}").json
+        self.assertEqual(response["metadata"], {
+            **RECEIPT_METADATA, "purchase_time": "09:15:32",
+            "subtotal": 1590, "tax_total": 227, "discount_total": 100, "amount_paid": 1590, "change": 100,
+            "payments": [{"method": "cash", "amount": 1000}, {"method": "credit_card", "amount": 590}],
+        })
+        journal = self.client.get("/api/journal?month=2026-05").json
+        self.assertEqual(journal["total"], 1490)
+        self.assertNotIn("metadata", journal["receipts"][0])
+        draft["metadata"]["cashier"] = "אור"
+        self.assertEqual(self.save(draft).json["error"], "receipt_already_saved")
+
+    def test_invalid_metadata_is_rejected_before_saving(self):
+        for metadata, error in [
+            ({"purchase_time": "25:00"}, "invalid_purchase_time"),
+            ({"receipt_number": 14}, "invalid_receipt_details"),
+            ({"payments": [{"method": "unknown", "amount": "1.00"}]}, "invalid_payment"),
+            ({"change": "-1.00"}, "invalid_money"),
+        ]:
+            with self.subTest(metadata=metadata):
+                response = self.save({**self.draft(), "metadata": metadata})
+                self.assertEqual((response.status_code, response.json["error"]), (422, error))
+        self.assertEqual(self.client.get("/api/journal?month=2026-05").json["receipts"], [])
+
+    def test_unreadable_fields_stay_blank_for_review(self):
+        draft = ocr._draft_from_annotation({
+            "merchant": "שופרסל", "date": None, "total": None, "discount": None,
+            "items": [{"name": "חלב", "quantity": None, "unit_price": "6.90",
+                       "gross_amount": None, "net_amount": None, "discount": None}],
+        })
+        self.assertEqual((draft["date"], draft["total"]), ("", None))
+        self.assertEqual((draft["items"][0]["quantity"], draft["items"][0]["amount"]), ("", None))
 
     def test_mismatch_is_transactional_and_requires_confirmation(self):
         draft = self.draft()
@@ -113,12 +202,40 @@ class TrackerTests(unittest.TestCase):
         item, = self.client.get("/api/products?q=חלב").json
         self.assertEqual((item["category"], item["purchases"]), ("other", 2))
 
+    def test_new_categories_suggest_specific_products_and_appear_in_reports(self):
+        cases = {
+            "frozen": ("ירקות קפואים", "גלידת וניל", "Frozen chicken schnitzel"),
+            "snacks": ("עוגיות אוראו", "קרקרים מלוחים", "Dark chocolate"),
+            "personal_care": ("סבון נקה", "משחת שיניים", "Shampoo"),
+            "cleaning": ("סבון כלים", "ג'ל כביסה", "Fabric softener"),
+            "disposables": ("כוסות חד-פעמיות", "שקיות מזון", "Baking paper"),
+            "deli": ("חומוס מוכן", "טחינה גולמית", "סלט טונה", "זיתים ירוקים", "Pastrami"),
+            "baby_pets": ('תמ"ל מטרנה', "חטיף לכלב", "Cat food"),
+        }
+        for category, names in cases.items():
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertEqual(storage.categorize(name), category)
+        for name, category in (("חומוס יבש", "pantry"), ("חלב שוקולד", "dairy"),
+                               ("נייר טואלט", "household"), ("עגבניות", "produce")):
+            with self.subTest(name=name):
+                self.assertEqual(storage.categorize(name), category)
+
+        draft = {**self.draft(), "total": str(len(cases) + 1), "discount": "0.00",
+                 "items": [{"name": names[0], "quantity": "1", "amount": "1.00"} for names in cases.values()]}
+        draft["items"].append({"name": "Manual choice", "quantity": "1", "amount": "1.00", "category": "deli"})
+        response = self.save(draft)
+        self.assertEqual(response.status_code, 201, response.json)
+        journal = self.client.get("/api/journal?month=2026-05").json
+        self.assertEqual({row["category"]: row["total"] for row in journal["categories"]},
+                         {**dict.fromkeys(cases, 100), "deli": 200})
+
     def test_scan_endpoint_preprocesses_before_provider(self):
         class Provider:
             def extract(self, processed):
                 with Image.open(io.BytesIO(processed)) as image:
                     assert (image.format, image.mode) == ("JPEG", "L")
-                return ocr.adapt({"content": HEBREW_TEXT})
+                return ocr._draft_from_annotation(HEBREW_ANNOTATION)
 
         self.app.config["OCR_PROVIDER"] = Provider
         response = self.client.post("/api/scan", data={"receipt": (io.BytesIO(photo()), "receipt.png")},
@@ -127,22 +244,301 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(response.json["items"][0]["category"], "dairy")
         self.assertEqual(self.client.get("/api/journal?month=2026-05").json["total"], 0)
 
-    def test_prebuilt_read_fallback(self):
-        with patch.dict("os.environ", {"AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT": "https://example.invalid",
-                                       "AZURE_DOCUMENT_INTELLIGENCE_KEY": "test-key"}):
-            provider = ocr.AzureReceiptProvider()
-        with patch.object(provider, "analyze", side_effect=[{"content": ""}, {"content": HEBREW_TEXT}]) as analyze:
-            self.assertEqual(len(provider.extract(b"mock-image")["items"]), 2)
-            self.assertEqual(analyze.call_args.kwargs["model"], "prebuilt-read")
+    def scan(self):
+        return self.client.post("/api/scan", data={"receipt": (io.BytesIO(photo()), "receipt.png")},
+                                headers=self.headers)
+
+    @patch.dict("os.environ", {"MISTRAL_API_KEY": "test-key"})
+    @patch("shekel.ocr.requests.post")
+    def test_mistral_scan_sends_jpeg_and_reads_structured_annotation(self, post):
+        post.return_value = Mock(status_code=200)
+        post.return_value.json.return_value = {"document_annotation": json.dumps(HEBREW_ANNOTATION)}
+        response = self.scan()
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json["items"][1]["name"], "מלפפון")
+        post.assert_called_once()
+        (url,), options = post.call_args
+        self.assertEqual(url, "https://api.mistral.ai/v1/ocr")
+        self.assertEqual(options["headers"], {"Authorization": "Bearer test-key"})
+        self.assertFalse(options["allow_redirects"])
+        payload = options["json"]
+        self.assertEqual(payload["model"], "mistral-ocr-4-1")
+        image = payload["document"]["image_url"]
+        self.assertEqual(payload["document"]["type"], "image_url")
+        self.assertTrue(image.startswith("data:image/jpeg;base64,"))
+        with Image.open(io.BytesIO(base64.b64decode(image.split(",", 1)[1]))) as processed:
+            self.assertEqual((processed.format, processed.mode), ("JPEG", "L"))
+        output_format = payload["document_annotation_format"]
+        self.assertEqual(output_format["type"], "json_schema")
+        self.assertIn("items", output_format["json_schema"]["schema"]["required"])
+        self.assertIn("metadata", output_format["json_schema"]["schema"]["required"])
+
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "google-secret", "MISTRAL_API_KEY": "mistral-secret"})
+    @patch("shekel.ocr.requests.post")
+    def test_scan_models_are_listed_and_google_selection_routes_to_gemini(self, post):
+        model_list = self.client.get("/api/scan/models")
+        self.assertEqual(model_list.json["default"], "mistral-ocr-4-1")
+        self.assertEqual({model["id"] for model in model_list.json["models"]},
+                         {"mistral-ocr-4-1", "gemini-4-neon", "gemini-4-hydrogen"})
+        self.assertTrue(all(model["configured"] for model in model_list.json["models"]))
+        self.assertNotIn("secret", model_list.get_data(as_text=True))
+        post.return_value = Mock(status_code=200)
+        post.return_value.json.return_value = {
+            "status": "completed",
+            "steps": [
+                {"type": "thought", "content": [{"type": "text", "text": "Ignore this step."}]},
+                {"type": "model_output", "content": [{"type": "text", "text": json.dumps(HEBREW_ANNOTATION)}]},
+            ],
+        }
+        for model in ("gemini-4-neon", "gemini-4-hydrogen"):
+            with self.subTest(model=model):
+                response = self.client.post("/api/scan", data={
+                    "model": model, "receipt": (io.BytesIO(photo()), "receipt.png"),
+                }, headers=self.headers)
+                self.assertEqual(response.status_code, 200, response.json)
+                self.assertEqual(response.json["items"][1]["name"], "מלפפון")
+                scans = post.call_args_list[-2:]
+                self.assertIn(ocr.TRANSCRIPTION_SCHEMA, [call.kwargs["json"]["response_format"]["schema"] for call in scans])
+                (url,), options = next(call for call in scans if call.kwargs["json"]["response_format"]["schema"] == ocr.RECEIPT_SCHEMA)
+                self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/interactions")
+                self.assertEqual(options["headers"]["x-goog-api-key"], "google-secret")
+                self.assertEqual(options["headers"]["Api-Revision"], "2026-05-20")
+                self.assertFalse(options["allow_redirects"])
+                self.assertEqual(options["timeout"], (5, 85))
+                payload = options["json"]
+                self.assertEqual(payload["model"], model)
+                self.assertFalse(payload["store"])
+                self.assertEqual(payload["generation_config"], {"thinking_level": "low"})
+                self.assertEqual(payload["response_format"]["mime_type"], "application/json")
+                self.assertIn("items", payload["response_format"]["schema"]["required"])
+                self.assertEqual(payload["input"][0]["mime_type"], "image/jpeg")
+                self.assertEqual(payload["input"][0]["resolution"], "high")
+                with Image.open(io.BytesIO(base64.b64decode(payload["input"][0]["data"]))) as prepared:
+                    self.assertEqual((prepared.mode, prepared.size), ("RGB", (450, 630)))
+
+    def test_literal_rows_remove_inventions_and_preserve_printed_hebrew(self):
+        draft = ocr._draft_from_annotation({
+            "merchant": "Test", "total": "33.70",
+            "items": [
+                {"name": "יוגרט תנובא 3%", "gross_amount": "19.90"},
+                {"name": "אוראו וניל", "gross_amount": "6.90"},
+                {"name": "אוראו וניל", "gross_amount": "6.90"},
+                {"name": "אוראו וניל", "gross_amount": "6.90"},
+                {"name": "ביצים טריות", "gross_amount": "19.90"},
+            ],
+        })
+        rows = ocr._transcribed_items({"items": [
+            {"name": "יוגורט תנובה 3%", "line_amount": "19.90"},
+            {"name": "אוראו וניל", "line_amount": "6.90"},
+            {"name": "אוראו וניל", "line_amount": "6.90"},
+        ]})
+        verified = ocr._ground_items(draft, rows)
+        self.assertEqual([item["name"] for item in verified["items"]],
+                         ["יוגורט תנובה 3%", "אוראו וניל", "אוראו וניל"])
+        self.assertEqual(verified["total"], "33.70")
+        self.assertTrue(verified["unverified_items"])
+
+    def test_unmatched_or_ambiguous_transcription_does_not_insert_a_row(self):
+        draft = ocr._draft_from_annotation({
+            "merchant": "Test", "total": "14.00",
+            "items": [{"name": "חלב תנובה 1%", "gross_amount": "14.00"},
+                      {"name": "חלב תנובה 5%", "gross_amount": "14.00"}],
+        })
+        rows = ocr._transcribed_items({"items": [{"name": "חלב תנובה 3%", "line_amount": "14.00"}]})
+        verified = ocr._ground_items(draft, rows)
+        self.assertEqual(verified["items"], [])
+        self.assertTrue(verified["unverified_items"])
+
+    def test_mistral_uses_complete_ocr_text_to_ground_annotated_names(self):
+        lines = ["# חנות בדיקה", "יוגורט תנובה 10.00", "סה״כ לתשלום 10.00"]
+        result = {
+            "document_annotation": json.dumps({
+                "merchant": "Test", "total": "10.00",
+                "items": [{"name": "יוגרט תנובה", "gross_amount": "10.00"},
+                          {"name": "חטיף", "gross_amount": "5.00"}],
+            }),
+            "pages": [{"markdown": "\n".join(lines)}],
+        }
+        draft = ocr._draft_from_result(result)
+        self.assertEqual([item["name"] for item in draft["items"]], ["יוגורט תנובה"])
+        self.assertTrue(draft["unverified_items"])
+
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    @patch("shekel.ocr.monotonic", side_effect=[100, 160, 185])
+    @patch("shekel.ocr.requests.post")
+    def test_gemini_detail_retry_shares_scan_time_budget(self, post, _clock):
+        post.return_value = Mock(status_code=200)
+        post.return_value.json.return_value = {"status": "completed", "steps": []}
+        provider = ocr.GeminiReceiptProvider("gemini-4-neon")
+        page = Image.new("L", (100, 150), 255)
+        with self.assertRaisesRegex(ocr.ScanError, "receipt_unreadable"):
+            provider.extract(b"jpeg")
+        with self.assertRaisesRegex(ocr.ScanError, "receipt_unreadable"):
+            provider.extract_pages([page])
+        self.assertEqual([call.kwargs["timeout"] for call in post.call_args_list], [(5, 85)] * 2 + [(5, 25)] * 2)
+        with self.assertRaisesRegex(ocr.ScanUnavailable, "provider_timeout"):
+            provider.extract_pages([page])
+        self.assertEqual(post.call_count, 4)
+
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
+    @patch("shekel.ocr.requests.post")
+    def test_gemini_verification_timeout_leaves_a_reviewable_draft(self, post):
+        structured = Mock(status_code=200)
+        structured.json.return_value = {
+            "status": "completed",
+            "steps": [{"type": "model_output", "content": [{"type": "text", "text": json.dumps(HEBREW_ANNOTATION)}]}],
+        }
+
+        def respond(_url, **options):
+            if options["json"]["response_format"]["schema"] == ocr.TRANSCRIPTION_SCHEMA:
+                raise requests.Timeout()
+            return structured
+
+        post.side_effect = respond
+        draft = ocr.GeminiReceiptProvider("gemini-4-hydrogen").extract(b"jpeg")
+        self.assertTrue(draft["verification_unavailable"])
+        self.assertEqual([item["name"] for item in draft["items"]], ["חלב 3%", "מלפפון"])
+
+    @patch.dict("os.environ", {"GEMINI_API_KEY": ""})
+    @patch("shekel.ocr.requests.post")
+    def test_unknown_or_unconfigured_scan_model_does_not_upload_photo(self, post):
+        for model, status, error in [
+            ("unknown", 400, "invalid_scan_model"),
+            ("gemini-4-neon", 503, "gemini_unconfigured"),
+        ]:
+            with self.subTest(model=model):
+                response = self.client.post("/api/scan", data={
+                    "model": model, "receipt": (io.BytesIO(photo()), "receipt.png"),
+                }, headers=self.headers)
+                self.assertEqual((response.status_code, response.json), (status, {"error": error}))
+        post.assert_not_called()
+
+    @patch.dict("os.environ", {"MISTRAL_API_KEY": "test-key"})
+    @patch("shekel.ocr.requests.post")
+    def test_mistral_service_errors_are_actionable(self, post):
+        for status, code in [(401, "provider_access"), (403, "provider_access"), (402, "provider_credits"),
+                             (429, "provider_rate_limit"), (503, "provider_error"), (504, "provider_timeout")]:
+            with self.subTest(status=status):
+                post.return_value = Mock(status_code=status)
+                response = self.scan()
+                self.assertEqual((response.status_code, response.json), (503, {"error": code}))
+        for failure, code in [(requests.Timeout, "provider_timeout"), (requests.ConnectionError, "provider_error")]:
+            with self.subTest(failure=failure):
+                post.side_effect = failure("private upstream details")
+                response = self.scan()
+                self.assertEqual((response.status_code, response.json), (503, {"error": code}))
+
+    @patch.dict("os.environ", {"MISTRAL_API_KEY": "test-key"})
+    @patch("shekel.ocr.requests.post")
+    def test_mistral_handles_malformed_and_empty_annotations(self, post):
+        post.return_value = Mock(status_code=200)
+        for annotation, status, code in [
+            ("invalid JSON", 503, "provider_error"),
+            ('{"items":[null]}', 503, "provider_error"),
+            (None, 422, "receipt_unreadable"),
+            ('{"items":[]}', 422, "receipt_unreadable"),
+        ]:
+            with self.subTest(annotation=annotation):
+                post.return_value.json.return_value = {"document_annotation": annotation}
+                response = self.scan()
+                self.assertEqual((response.status_code, response.json), (status, {"error": code}))
+
+    @patch.dict("os.environ", {"MISTRAL_API_KEY": "test-key"})
+    @patch("shekel.ocr.requests.post")
+    def test_mistral_recovers_receipt_rows_when_annotation_is_missing_or_partial(self, post):
+        post.return_value = Mock(status_code=200)
+        markdown = """# שופרסל דיל
+תאריך 21/05/2026 9:05
+| 6.90 | חלב 3% |
+| מלפפון | 2 x 4.50 | 9.00 |
+הנחת מוצר 1.00-
+הנחה לכל הקבלה 0.50-
+סה״כ הנחות 1.50-
+סה״כ לתשלום **14.40**
+אשראי 14.40
+"""
+        for annotation, merchant in [(None, "שופרסל דיל"),
+                                     ('{"merchant":"שופרסל","items":[]}', "שופרסל")]:
+            with self.subTest(annotation=annotation):
+                post.return_value.json.return_value = {
+                    "document_annotation": annotation, "pages": [{"markdown": markdown}],
+                }
+                response = self.scan()
+                self.assertEqual(response.status_code, 200, response.json)
+                draft = response.json
+                self.assertTrue(draft["scan_partial"])
+                self.assertEqual((draft["merchant"], draft["date"], draft["total"], draft["discount"]),
+                                 (merchant, "2026-05-21", "14.40", "0.50"))
+                self.assertEqual([(item["name"], item["quantity"], item["amount"]) for item in draft["items"]],
+                                 [("חלב 3%", "", "6.90"), ("מלפפון", "2", "9.00")])
+                self.assertEqual(draft["metadata"], {
+                    "purchase_time": "09:05", "discount_total": "1.50",
+                    "payments": [{"method": "credit_card", "amount": "14.40"}],
+                })
+                self.assertEqual(self.client.get("/api/journal?month=2026-05").json["receipts"], [])
+
+    def test_markdown_fallback_recovers_visual_order_hebrew(self):
+        draft = ocr._draft_from_result({"pages": [{"markdown": """# הקידב רפוס
+18/12/2026
+בלח 6.90
+ןופפלמ 9.00
+מולשתל כ"הס 15.90
+"""}]})
+        self.assertEqual((draft["merchant"], draft["total"]), ("סופר בדיקה", "15.90"))
+        self.assertEqual([item["name"] for item in draft["items"]], ["חלב", "מלפפון"])
+
+    def test_markdown_fallback_recovers_printed_price_per_kilogram(self):
+        draft = ocr._draft_from_result({"pages": [{"markdown": 'עגבניות 0.750 ק״ג × 20.00 15.00\nסה״כ לתשלום 15.00'}]})
+        item, = draft["items"]
+        self.assertEqual((item["quantity"], item["quantity_unit"], item["unit_price"], item["amount"]),
+                         ("0.75", "kg", "20.00", "15.00"))
+
+    def test_markdown_fallback_only_keeps_barcode_labeled_on_item_row(self):
+        draft = ocr._draft_from_result({"pages": [{"markdown": (
+            "מלפפון ברקוד 012345678905 | 2 x 4.50 | 9.00\n"
+            "חלב 6.90\nסה״כ לתשלום 15.90\nברקוד 000234567890\n"
+        )}]})
+        self.assertEqual([(item["name"], item["barcode"]) for item in draft["items"]],
+                         [("מלפפון", "012345678905"), ("חלב", None)])
+
+    @patch.dict("os.environ", {"MISTRAL_API_KEY": "test-key"})
+    @patch("shekel.ocr.requests.post")
+    def test_unreadable_long_receipt_retries_as_detail_pages(self, post):
+        image = Image.new("L", (1800, 3200), 240)
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((670, 20, 1130, 3180), fill=255)
+        font = ImageFont.load_default(size=24)
+        for row in range(100, 3100, 70):
+            draw.text((700, row), "Cucumber 2 x 4.50 9.00", font=font, fill=35)
+        buffer = io.BytesIO()
+        image.save(buffer, "PNG")
+
+        pages = ocr._detail_pages(buffer.getvalue())
+        self.assertGreaterEqual(len(pages), 2)
+        self.assertLess(max(page.width for page in pages), 700)
+        first = Mock(status_code=200)
+        first.json.return_value = {"document_annotation": None}
+        second = Mock(status_code=200)
+        second.json.return_value = {"document_annotation": json.dumps(HEBREW_ANNOTATION)}
+        post.side_effect = [first, second]
+        response = self.client.post("/api/scan", data={"receipt": (io.BytesIO(buffer.getvalue()), "receipt.png")},
+                                    headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json["total"], "14.90")
+        self.assertEqual(post.call_count, 2)
+        document = post.call_args.kwargs["json"]["document"]
+        self.assertEqual(document["type"], "document_url")
+        self.assertTrue(document["document_url"].startswith("data:application/pdf;base64,"))
+        pdf = base64.b64decode(document["document_url"].split(",", 1)[1])
+        self.assertEqual(pdf.count(b"/Type /Page\n"), len(pages))
 
     def test_invalid_inputs_and_unconfigured_scanning(self):
         self.assertEqual(self.save({"merchant": []}).status_code, 422)
         self.assertEqual(self.client.get("/api/journal?month=2026-00").status_code, 400)
         with self.assertRaisesRegex(ocr.ScanError, "image_format"):
             ocr.preprocess(b"not an image")
-        with patch.dict("os.environ", {"AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT": "", "AZURE_DOCUMENT_INTELLIGENCE_KEY": ""}):
-            response = self.client.post("/api/scan", data={"receipt": (io.BytesIO(photo()), "receipt.png")},
-                                        headers=self.headers)
+        with patch.dict("os.environ", {"MISTRAL_API_KEY": ""}):
+            response = self.scan()
         self.assertEqual((response.status_code, response.json["error"]), (503, "scan_unconfigured"))
 
     def test_auth_and_request_header(self):
