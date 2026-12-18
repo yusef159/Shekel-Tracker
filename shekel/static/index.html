@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f7f2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Shekel">
+  <title>Shekel Tracker</title>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#overview"><span class="brand-mark">₪</span><span>Shekel <b>Tracker</b></span></a>
+    <nav class="navigation" aria-label="Navigation" data-aria="navigation">
+      <a href="#overview" data-nav="overview"><i class="icon grid"></i><span data-t="overview">Overview</span></a>
+      <a href="#receipts" data-nav="receipts"><i class="icon receipt"></i><span data-t="receipts">Receipts</span></a>
+      <a href="#products" data-nav="products"><i class="icon box"></i><span data-t="products">Products</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <button type="button" class="language" id="language"><i class="icon globe"></i><span>עברית</span></button>
+    </div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div><p class="section-name" data-t="workspace">Grocery tracker</p><h1 id="page-title">Overview</h1></div>
+      <button type="button" class="button primary add-button" id="add"><i class="icon plus"></i><span data-t="add">Add receipt</span></button>
+    </header>
+
+    <section id="month-toolbar" class="month-toolbar">
+      <div class="month-control">
+        <button type="button" class="icon-button" id="previous" data-aria="previous" aria-label="Previous month"><i class="icon left"></i></button>
+        <label class="month-label"><i class="icon calendar"></i><span id="month-label"></span><input type="month" id="month" data-aria="month" aria-label="Month"></label>
+        <button type="button" class="icon-button" id="next" data-aria="next" aria-label="Next month"><i class="icon right"></i></button>
+      </div>
+      <p class="toolbar-note" data-t="currency">Amounts in Israeli shekels</p>
+    </section>
+    <p id="page-error" class="error" role="alert" hidden></p>
+    <div id="view" aria-live="polite"></div>
+  </main>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <div class="dialog-header">
+      <div><p class="section-name" data-t="receipts">Receipts</p><h2 id="editor-title" data-t="add">Add receipt</h2></div>
+      <button type="button" class="icon-button" id="close" data-aria="close" aria-label="Close"><i class="icon close"></i></button>
+    </div>
+    <div class="dialog-body">
+      <section id="capture-options">
+        <div class="upload-panel">
+          <i class="icon camera" aria-hidden="true"></i>
+          <h3 data-t="captureTitle">Scan a receipt</h3>
+          <p data-t="captureNote">Use a clear photo with the entire receipt in view.</p>
+          <div class="actions">
+            <label class="button primary"><input type="file" id="camera" accept="image/*" capture="environment"><i class="icon camera"></i><span data-t="take">Take photo</span></label>
+            <label class="button secondary"><input type="file" id="upload" accept="image/*,.heic,.heif"><i class="icon upload"></i><span data-t="upload">Upload photo</span></label>
+          </div>
+          <p class="privacy-note" data-t="privacy">Photos are sent to Azure for scanning. Shekel Tracker does not save the image.</p>
+        </div>
+        <button type="button" class="link-button" id="manual" data-t="manual">Enter manually</button>
+      </section>
+      <p id="scan-status" role="status" hidden></p>
+      <p id="editor-error" class="error" role="alert" hidden></p>
+      <img id="photo-preview" alt="" hidden>
+      <form id="review" hidden>
+        <div class="review-fields">
+          <label><span data-t="store">Supermarket</span><input id="merchant" maxlength="160" required dir="auto" autocomplete="off"></label>
+          <label><span data-t="date">Purchase date</span><input id="date" type="date" required></label>
+          <label><span data-t="receiptTotal">Receipt total (₪)</span><input id="total" type="number" inputmode="decimal" min="0" step=".01" required></label>
+          <label><span data-t="receiptDiscount">Receipt-wide discount (₪)</span><input id="discount" type="number" inputmode="decimal" min="0" step=".01" value="0"></label>
+        </div>
+        <div class="card-heading review-heading"><h3 data-t="lineItems">Line items</h3><button type="button" class="button secondary" id="add-item"><i class="icon plus"></i><span data-t="addItem">Add item</span></button></div>
+        <div id="items"></div>
+        <div id="validation" class="validation"></div>
+        <label id="accept-row" class="check-label" hidden><input type="checkbox" id="accept"><span data-t="accept">Save with this difference as an adjustment</span></label>
+        <div class="form-footer"><button type="submit" class="button primary" id="save" data-t="save">Save receipt</button></div>
+      </form>
+      <div id="details" hidden></div>
+    </div>
+  </dialog>
+</body>
+</html>

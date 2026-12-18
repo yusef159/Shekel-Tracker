@@ -1,0 +1,27 @@
+services:
+  tracker:
+    image: ${SHEKEL_IMAGE:-shekel-tracker:local}
+    build: .
+    env_file:
+      - ${SHEKEL_CONFIG:-.env}
+    environment:
+      SHEKEL_REQUIRE_AUTH: "1"
+      SHEKEL_DATABASE: /data/shekel.sqlite3
+    ports:
+      - "127.0.0.1:8765:8000"
+    volumes:
+      - ${SHEKEL_STATE_DIR:-/srv/shekel}/data:/data
+      - ${SHEKEL_STATE_DIR:-/srv/shekel}/backups:/backups
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=96m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 5s
