@@ -31,12 +31,16 @@ jobs:
       - run: docker build -t shekel-tracker:ci .
       - name: Check container startup
         run: |
-          docker run --detach --rm --name shekel-ci --read-only \
+          docker run --detach --name shekel-ci --read-only \
             --tmpfs /data:uid=10001,gid=10001,mode=0700 --tmpfs /tmp \
             --publish 127.0.0.1:8765:8000 \
             --env SHEKEL_DATABASE=/data/shekel.sqlite3 shekel-tracker:ci
-          trap 'docker stop shekel-ci' EXIT
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/healthz
+          trap 'docker rm -f shekel-ci >/dev/null' EXIT
+          if ! curl --fail --silent --show-error --retry 20 --retry-all-errors \
+              --retry-delay 1 --max-time 3 --retry-max-time 35 http://127.0.0.1:8765/healthz; then
+            docker logs shekel-ci
+            exit 1
+          fi
 
   deploy:
     needs: test
