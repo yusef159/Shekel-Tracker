@@ -66,13 +66,13 @@ jobs:
           PI_PORT: ${{ secrets.PI_PORT }}
           PI_USER: ${{ secrets.PI_USER }}
           PI_SSH_KEY: ${{ secrets.PI_SSH_KEY }}
-          PI_SSH_KNOWN_HOSTS: ${{ vars.PI_SSH_KNOWN_HOSTS }}
+          PI_SSH_KNOWN_HOSTS: ${{ secrets.PI_SSH_KNOWN_HOSTS }}
         run: |
           : "${PI_HOST:?Set the PI_HOST repository secret}"
           : "${PI_PORT:?Set the PI_PORT repository secret}"
           : "${PI_USER:?Set the PI_USER repository secret}"
           : "${PI_SSH_KEY:?Set the PI_SSH_KEY repository secret}"
-          : "${PI_SSH_KNOWN_HOSTS:?Set the PI_SSH_KNOWN_HOSTS repository variable}"
+          : "${PI_SSH_KNOWN_HOSTS:?Set the PI_SSH_KNOWN_HOSTS repository secret}"
           [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]
           umask 077
           ssh_dir=$(mktemp -d)

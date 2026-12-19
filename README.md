@@ -80,8 +80,9 @@ The workflow runs tests and builds on GitHub-hosted x86-64 and ARM64 runners. Af
 | `PI_USER` | The Pi deployment account |
 | `PI_SSH_KEY` | The complete private deployment key, with no interactive passphrase |
 | `TS_AUTH_KEY` | The Tailscale auth key used by GitHub Actions |
+| `PI_SSH_KNOWN_HOSTS` | The Pi's verified public SSH host-key entry, including the host name or IP |
 
-4. Under **Variables** on the same GitHub page, add the repository variable `PI_SSH_KNOWN_HOSTS`. This holds a public host key verified directly on the Pi. Run the following on the Pi with the exact host and port used in your secrets, then copy the printed line into the variable.
+4. Run the following on the Pi with the exact host and port used in your secrets, then copy the printed line into the `PI_SSH_KNOWN_HOSTS` repository secret.
 
    ```sh
    pi_host='100.101.102.103'
