@@ -1,11 +1,10 @@
-import hmac
 import os
 from datetime import date
 from functools import partial
 from pathlib import Path
 
 import click
-from flask import Flask, Response, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 
 from . import ocr, storage
 
@@ -14,30 +13,15 @@ def create_app(config=None):
     app = Flask(__name__, static_url_path="/static")
     app.config.from_mapping(
         DATABASE=os.getenv("SHEKEL_DATABASE", "data/shekel.sqlite3"),
-        PASSWORD=os.getenv("SHEKEL_PASSWORD", ""),
-        USERNAME=os.getenv("SHEKEL_USERNAME", "shekel"),
-        REQUIRE_AUTH=os.getenv("SHEKEL_REQUIRE_AUTH") == "1",
         OCR_PROVIDER=ocr.MistralReceiptProvider,
         MAX_CONTENT_LENGTH=16 * 1024 * 1024,
     )
     if config:
         app.config.update(config)
-    if app.config["REQUIRE_AUTH"] and len(app.config["PASSWORD"]) < 16:
-        raise RuntimeError("Set SHEKEL_PASSWORD to at least 16 characters.")
     storage.initialize(app.config["DATABASE"])
 
     @app.before_request
-    def authenticate():
-        if request.endpoint == "health":
-            return None
-        password = app.config["PASSWORD"]
-        auth = request.authorization
-        if password and (
-            not auth or auth.type != "basic"
-            or not hmac.compare_digest((auth.username or "").encode(), app.config["USERNAME"].encode())
-            or not hmac.compare_digest((auth.password or "").encode(), password.encode())
-        ):
-            return Response("Authentication required", 401, {"WWW-Authenticate": 'Basic realm="Shekel Tracker"'})
+    def require_request_header():
         if request.method == "POST" and request.headers.get("X-Shekel-Request") != "1":
             return jsonify(error="invalid_request"), 403
         return None

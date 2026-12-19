@@ -23,7 +23,7 @@ Open `http://127.0.0.1:8765`. The development database is created under `data/`.
 
 ## Configure receipt scanning
 
-Open **Settings** to choose the scanning model, language, and appearance. Mistral OCR 4.1 is the default. Set the API key for whichever providers you want to use in the existing `.env` for local Docker Compose or `/srv/shekel/tracker.env` on the Pi. For direct Flask development, supply the keys in the process environment. Keep API keys out of Git, logs, and client-side code. Run `docker compose up -d --wait` after updating the local Compose environment file.
+Open **Settings** to choose the scanning model, language, and appearance. Mistral OCR 4.1 is the default. Set the API key for whichever providers you want to use in the project's `.env`. For direct Flask development, supply the keys in the process environment. Keep API keys out of Git, logs, and client-side code. Run `docker compose up -d --wait` after updating `.env`.
 
 - `MISTRAL_API_KEY` enables [Mistral OCR 4.1](https://docs.mistral.ai/studio/document-processing). Create it in [Mistral Studio](https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key).
 - `GEMINI_API_KEY` enables [Gemini 4 Neon and Hydrogen](https://aistudio.google.com/docs/choosing-a-model). Create it in [Google AI Studio](https://aistudio.google.com/docs/api-key). Neon requires the paid Gemini API tier. Hydrogen is available on free and paid API tiers.
@@ -35,48 +35,73 @@ Open **Settings** to choose the scanning model, language, and appearance. Mistra
 
 ## Deploy on Raspberry Pi 5
 
-Use 64-bit Raspberry Pi OS or another 64-bit Debian-based OS, Docker Engine with Compose v2, and a private Tailscale network. Set up Git and keep your checkout separate from persistent state. An SSD is preferable for long-term database storage.
-
-Run these commands on the Pi from the checkout as the deployment user. This account needs access to Docker. Docker access grants administrative control of the Pi, so use a dedicated trusted host and keep the deployment repository private.
+Use 64-bit Raspberry Pi OS and Docker with Compose v2. From the project folder on the Pi, create `.env` if you don't already have one and open it in an editor.
 
 ```sh
-sudo install -d -m 0750 -o "$(id -u)" -g "$(id -g)" /srv/shekel
-sudo install -d -m 0700 -o 10001 -g 10001 /srv/shekel/data /srv/shekel/backups
-umask 077
-cp -n .env.example /srv/shekel/tracker.env
-chmod 600 /srv/shekel/tracker.env
+test -e .env || cp .env.example .env
+nano .env
 ```
 
-Edit `/srv/shekel/tracker.env` with a random unique password at least 16 characters long (for example, generate one with `openssl rand -hex 24`). Add `MISTRAL_API_KEY` or `GEMINI_API_KEY` for the scanning providers you use. Compose requires authentication and binds its HTTP port to Pi loopback.
+Add `MISTRAL_API_KEY` or `GEMINI_API_KEY` for the scanning providers you use. The example `.env` publishes port `8765` on the Pi's network interfaces. If you're reusing an older `.env`, set `SHEKEL_BIND_ADDRESS=0.0.0.0` for that same setup. The app has no login, so keep the port on your trusted private network and leave router port forwarding off.
 
 ```sh
-bash deploy/pi-release.sh "$(git rev-parse HEAD)"
-curl --fail http://127.0.0.1:8765/healthz
+docker compose up -d --build --wait
+docker compose ps
+```
+
+On your phone, tablet, or PC, open `http://raspberrypi.local:8765` on the same network. Replace `raspberrypi` with the Pi's hostname, or use its LAN IP if your device cannot resolve the name. Docker creates the `shekel-tracker_data` and `shekel-tracker_backups` volumes and keeps them when the container is rebuilt.
+
+If you're updating an existing deployment with receipts in `/srv/shekel/data`, set `SHEKEL_DATA_VOLUME=/srv/shekel/data` and `SHEKEL_BACKUP_VOLUME=/srv/shekel/backups` in `.env` before running Compose. This keeps the existing database and backups in use.
+
+### Open through private Tailscale HTTPS
+
+For a Tailscale-only deployment, set `SHEKEL_BIND_ADDRESS=127.0.0.1` in `.env`, then start the app and Tailscale Serve. Substitute your configured port if you changed it.
+
+```sh
+docker compose up -d --build --wait
 sudo tailscale serve --bg http://127.0.0.1:8765
 tailscale serve status
 ```
 
-Enable HTTPS certificates for the tailnet when prompted. Limit access to the Pi using your tailnet policy. Use Tailscale **Serve** for private access, and leave the Pi's router ports closed. The app prompts for the username and password from `tracker.env` over HTTPS. On the iPhone, join the same tailnet, open that HTTPS address in Safari, and choose **Share → Add to Home Screen**. Receipt data is kept out of the offline cache and the installed app needs a connection to the Pi.
+Enable HTTPS certificates for the tailnet when prompted. Limit access to the Pi using your tailnet policy. Use Tailscale **Serve** for private access, and leave the Pi's router ports closed. On the iPhone, join the same tailnet, open that HTTPS address in Safari, and choose **Share → Add to Home Screen**. Receipt data is kept out of the offline cache and the installed app needs a connection to the Pi.
 
 ## GitHub Actions
 
-The workflow tests Python and builds the container on hosted x86-64 and ARM64 runners. A successful push to `main` then deploys on a repository-scoped ARM64 runner on the Pi.
+The workflow runs tests and builds on GitHub-hosted x86-64 and ARM64 runners. After the checks pass on `main`, a hosted runner joins your tailnet and sends a Git archive of that commit to the Pi over OpenSSH. The Pi builds the release with its local Docker Engine. Its existing release script backs up SQLite, waits for the new container to become healthy, and can restore the previous image if startup fails.
 
-1. Keep the GitHub repository private. Protect `main` and restrict the `raspberry-pi` Actions environment to that branch. Restrict who can change workflows and who can access the Pi runner.
-2. Under the repository's **Settings → Actions → Runners**, register a Linux ARM64 runner on the Pi with the custom label `shekel-pi`. Run it as a service under the deployment account used above. Keep the runtime configuration on the Pi.
-3. Push the initial commit to `main`. The workflow builds the commit-tagged image, takes a SQLite backup if the existing service is running, switches the container, waits for health, and restores the previous image if startup fails. Keep the previous local release image available for rollback.
+1. Put the project's `.env` at `~/apps/Shekel-Tracker/.env` under the Pi SSH account that runs Docker. The script also accepts `~/Shekel-Tracker/.env`. Add the deployment key's public half to that account's `~/.ssh/authorized_keys`. For an existing `/srv/shekel` deployment, the release script continues to use `/srv/shekel/tracker.env` and its existing data folders.
+2. Ensure the Pi is on Tailscale and the deployment key's Tailscale tag can reach its OpenSSH port. Use a tagged, reusable, ephemeral auth key that is pre-approved if your tailnet requires approval. The workflow connects to the Pi's existing OpenSSH server over Tailscale.
+3. In GitHub, open **Settings → Secrets and variables → Actions** and create these repository secrets.
 
-Only the deployment job uses the Pi runner. Pull requests run checks on GitHub-hosted runners. The database and backups live under `/srv/shekel` outside the Git checkout and container filesystem.
+| Secret | Value |
+| --- | --- |
+| `PI_HOST` | The Pi's Tailscale IP address or MagicDNS hostname |
+| `PI_PORT` | The Pi's SSH port, usually `22` |
+| `PI_USER` | The Pi deployment account |
+| `PI_SSH_KEY` | The complete private deployment key, with no interactive passphrase |
+| `TS_AUTH_KEY` | The Tailscale auth key used by GitHub Actions |
+
+4. Under **Variables** on the same GitHub page, add the repository variable `PI_SSH_KNOWN_HOSTS`. This holds a public host key verified directly on the Pi. Run the following on the Pi with the exact host and port used in your secrets, then copy the printed line into the variable.
+
+   ```sh
+   pi_host='100.101.102.103'
+   pi_port='22'
+   known_host="$pi_host"
+   if [ "$pi_port" != 22 ]; then known_host="[$pi_host]:$pi_port"; fi
+   printf '%s %s\n' "$known_host" "$(cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+   ```
+
+5. Push to `main` and open **Actions → Test and deploy**. The deploy job uses the `raspberry-pi` environment. If that environment requires an approval, the job waits at that gate. Pull requests only run tests.
+
+The Pi keeps the database and backups in its Docker volumes by default. The deploy job only needs the `.env` and write access to its containing directory on the Pi. It does not need a GitHub checkout or GitHub credentials there.
 
 ## Back up and restore
 
 The release script takes a pre-deployment backup. Take periodic backups even when the code has not changed:
 
 ```sh
-export SHEKEL_CONFIG=/srv/shekel/tracker.env
-export SHEKEL_IMAGE="$(cat /srv/shekel/active-image)"
-docker compose --project-name shekel-tracker exec -T tracker \
+docker compose exec -T tracker \
   flask --app shekel backup "/backups/manual-$(date -u +%Y%m%dT%H%M%SZ).sqlite3"
 ```
 
-Backups use SQLite's online backup API and pass an integrity check. Copy them to a private, encrypted off-device destination and keep multiple versions. To restore, stop the service with `docker compose --project-name shekel-tracker stop tracker`. Move the current database and any `-wal` or `-shm` sidecars together to a separate protected directory. Install the chosen backup as `/srv/shekel/data/shekel.sqlite3` with owner/group `10001:10001` and mode `0600`. Restart with `docker compose --project-name shekel-tracker up -d --no-build --wait` and verify the latest expected receipt in the application. Keep `SHEKEL_CONFIG` and `SHEKEL_IMAGE` exported for these commands.
+Backups use SQLite's online backup API and pass an integrity check. Use `docker compose cp tracker:/backups/. ./backups` to copy them out of the volume. Keep copies in a private off-device destination. To restore, stop `tracker`, preserve the current database alongside any `-wal` or `-shm` file, then restore the chosen backup to `/data/shekel.sqlite3` in the storage used by the container. The restored file must be writable by UID `10001` before restarting. For legacy `/srv/shekel` deployments, run Compose with `--env-file /srv/shekel/tracker.env` and set `SHEKEL_CONFIG`, `SHEKEL_DATA_VOLUME`, and `SHEKEL_BACKUP_VOLUME` to the existing file and directories.

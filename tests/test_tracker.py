@@ -581,16 +581,15 @@ class TrackerTests(unittest.TestCase):
             response = self.scan()
         self.assertEqual((response.status_code, response.json["error"]), (503, "scan_unconfigured"))
 
-    def test_auth_and_request_header(self):
-        self.app.config.update(PASSWORD="test-long-password", USERNAME="test")
-        self.assertEqual(self.client.get("/").status_code, 401)
-        self.assertEqual(self.client.get("/healthz").status_code, 200)
-        auth = base64.b64encode(b"test:test-long-password").decode()
-        response = self.client.get("/", headers={"Authorization": "Basic " + auth})
+    @patch.dict("os.environ", {"SHEKEL_REQUIRE_AUTH": "1", "SHEKEL_PASSWORD": ""})
+    def test_app_opens_without_password_and_checks_request_header(self):
+        app = create_app({"TESTING": True, "DATABASE": self.database})
+        client = app.test_client()
+        self.assertEqual(client.get("/healthz").status_code, 200)
+        response = client.get("/")
         self.assertEqual((response.status_code, response.headers["Cache-Control"]), (200, "no-store"))
         response.close()
-        self.assertEqual(self.client.post("/api/receipts", json=self.draft(),
-                                         headers={"Authorization": "Basic " + auth}).status_code, 403)
+        self.assertEqual(client.post("/api/receipts", json=self.draft()).status_code, 403)
 
     def test_backup_contains_committed_data_and_cannot_overwrite(self):
         self.assertEqual(self.save(self.draft()).status_code, 201)

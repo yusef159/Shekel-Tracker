@@ -3,15 +3,29 @@ set -euo pipefail
 
 revision=${1:?Pass the Git commit SHA}
 [[ $revision =~ ^[0-9a-f]{40}$ ]]
-export SHEKEL_STATE_DIR=${SHEKEL_STATE_DIR:-/srv/shekel}
-export SHEKEL_CONFIG="$SHEKEL_STATE_DIR/tracker.env"
+if [[ -n ${SHEKEL_STATE_DIR:-} || -r /srv/shekel/tracker.env ]]; then
+    state_dir=${SHEKEL_STATE_DIR:-/srv/shekel}
+    default_config="$state_dir/tracker.env"
+    export SHEKEL_DATA_VOLUME="${SHEKEL_DATA_VOLUME:-$state_dir/data}"
+    export SHEKEL_BACKUP_VOLUME="${SHEKEL_BACKUP_VOLUME:-$state_dir/backups}"
+else
+    state_dir="$HOME/apps/Shekel-Tracker"
+    if [[ ! -r $state_dir/.env && -r $HOME/Shekel-Tracker/.env ]]; then
+        state_dir="$HOME/Shekel-Tracker"
+    fi
+    default_config="$state_dir/.env"
+fi
+export SHEKEL_CONFIG="${SHEKEL_CONFIG:-$default_config}"
 export SHEKEL_IMAGE="shekel-tracker:$revision"
-test -r "$SHEKEL_CONFIG"
-release_file="$SHEKEL_STATE_DIR/active-image"
-compose=(docker compose --project-name shekel-tracker)
+if [[ ! -r $SHEKEL_CONFIG ]]; then
+    printf 'Deployment environment file is missing or unreadable: %s\n' "$SHEKEL_CONFIG" >&2
+    exit 1
+fi
+release_file="$state_dir/active-image"
+compose=(docker compose --env-file "$SHEKEL_CONFIG" --project-name shekel-tracker)
 previous=""
 
-exec 9>"$SHEKEL_STATE_DIR/release.lock"
+exec 9>"$state_dir/release.lock"
 flock 9
 if [[ -f $release_file ]]; then
     read -r previous < "$release_file"

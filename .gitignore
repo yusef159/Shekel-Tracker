@@ -6,3 +6,5 @@ data/
 backups/
 *.pyc
 .DS_Store
+/active-image
+/release.lock

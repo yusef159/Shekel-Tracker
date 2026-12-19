@@ -1,3 +1,5 @@
+name: shekel-tracker
+
 services:
   tracker:
     image: ${SHEKEL_IMAGE:-shekel-tracker:local}
@@ -5,13 +7,14 @@ services:
     env_file:
       - ${SHEKEL_CONFIG:-.env}
     environment:
-      SHEKEL_REQUIRE_AUTH: "${SHEKEL_REQUIRE_AUTH:-1}"
       SHEKEL_DATABASE: /data/shekel.sqlite3
     ports:
-      - "127.0.0.1:8765:8000"
+      - target: 8000
+        published: "${SHEKEL_PORT:-8765}"
+        host_ip: "${SHEKEL_BIND_ADDRESS:-127.0.0.1}"
     volumes:
-      - ${SHEKEL_STATE_DIR:-/srv/shekel}/data:/data
-      - ${SHEKEL_STATE_DIR:-/srv/shekel}/backups:/backups
+      - "${SHEKEL_DATA_VOLUME:-data}:/data"
+      - "${SHEKEL_BACKUP_VOLUME:-backups}:/backups"
     init: true
     read_only: true
     tmpfs:
@@ -25,3 +28,7 @@ services:
       timeout: 4s
       retries: 5
       start_period: 5s
+
+volumes:
+  data:
+  backups:
