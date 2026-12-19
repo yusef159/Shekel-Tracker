@@ -19,6 +19,7 @@
     <nav class="navigation" aria-label="Navigation" data-aria="navigation">
       <a href="#overview" data-nav="overview"><i class="icon grid"></i><span data-t="overview">Overview</span></a>
       <a href="#receipts" data-nav="receipts"><i class="icon receipt"></i><span data-t="receipts">Receipts</span></a>
+      <button type="button" class="button primary add-button" id="add" aria-haspopup="dialog" aria-controls="editor" data-aria="add" aria-label="Add receipt"><i class="icon plus" aria-hidden="true"></i><span data-t="add">Add receipt</span></button>
       <a href="#products" data-nav="products"><i class="icon box"></i><span data-t="products">Products</span></a>
       <a href="#settings" data-nav="settings"><span class="settings-icon" aria-hidden="true">⚙︎</span><span data-t="settings">Settings</span></a>
     </nav>
@@ -26,7 +27,6 @@
   <main>
     <header class="topbar">
       <div><p class="section-name" data-t="workspace">Grocery tracker</p><h1 id="page-title">Overview</h1></div>
-      <button type="button" class="button primary add-button" id="add"><i class="icon plus"></i><span data-t="add">Add receipt</span></button>
     </header>
 
     <section id="month-toolbar" class="month-toolbar">
@@ -112,45 +112,82 @@
         </div>
       </div>
       <p id="editor-error" class="error" role="alert" hidden></p>
-      <div id="photo-stage" class="photo-stage" hidden><img id="photo-preview" alt=""></div>
+      <div id="photo-stage" class="photo-stage" hidden>
+        <button type="button" id="open-photo" class="photo-trigger" aria-haspopup="dialog" aria-controls="photo-viewer">
+          <img id="photo-preview" alt=""><span data-t="viewPhoto">View full photo</span>
+        </button>
+      </div>
       <form id="review" hidden>
-        <p class="receipt-item-count"><i class="icon box" aria-hidden="true"></i><span id="review-item-count" role="status"></span></p>
-        <div class="review-fields">
-          <label><span data-t="store">Supermarket</span><input id="merchant" maxlength="160" required dir="auto" autocomplete="off"></label>
-          <label><span data-t="date">Purchase date</span><input id="date" type="date" required></label>
-          <label><span data-t="receiptTotal">Receipt total (₪)</span><input id="total" type="number" inputmode="decimal" min="0" step=".01" required></label>
-          <label><span data-t="receiptDiscount">Receipt-wide discount (₪)</span><input id="discount" type="number" inputmode="decimal" min="0" step=".01" value="0"></label>
+        <div class="review-overview">
+          <div id="review-photo"></div>
+          <div class="review-fields">
+            <label class="review-field-wide"><span data-t="store">Supermarket</span><input id="merchant" maxlength="160" required dir="auto" autocomplete="off"></label>
+            <label><span data-t="date">Purchase date</span><input id="date" type="date" required></label>
+            <label><span data-t="purchaseTime">Purchase time</span><input data-receipt-field="purchase_time" type="text" dir="ltr" placeholder="HH:MM" maxlength="8" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?" autocomplete="off"></label>
+          </div>
+          <details id="receipt-metadata" class="receipt-fields">
+            <summary data-t="receiptDetails">Store and receipt details</summary>
+            <div class="review-fields">
+              <label class="review-field-wide"><span data-t="storeAddress">Store address</span><input data-receipt-field="store_address" maxlength="240" dir="auto" autocomplete="off"></label>
+              <label><span data-t="storePhone">Store phone</span><input data-receipt-field="store_phone" type="tel" maxlength="48" dir="ltr" autocomplete="off"></label>
+              <label><span data-t="receiptNumber">Receipt number</span><input data-receipt-field="receipt_number" maxlength="80" dir="auto" autocomplete="off"></label>
+              <label><span data-t="taxInvoiceNumber">Tax invoice number</span><input data-receipt-field="tax_invoice_number" maxlength="80" dir="auto" autocomplete="off"></label>
+              <label><span data-t="cashier">Cashier</span><input data-receipt-field="cashier" maxlength="120" dir="auto" autocomplete="off"></label>
+            </div>
+          </details>
         </div>
-        <details id="receipt-metadata" class="receipt-fields">
-          <summary data-t="receiptDetails">Store and receipt details</summary>
-          <div class="review-fields">
-            <label class="receipt-address"><span data-t="storeAddress">Store address</span><input data-receipt-field="store_address" maxlength="240" dir="auto" autocomplete="off"></label>
-            <label><span data-t="storePhone">Store phone</span><input data-receipt-field="store_phone" type="tel" maxlength="48" dir="ltr" autocomplete="off"></label>
-            <label><span data-t="purchaseTime">Purchase time</span><input data-receipt-field="purchase_time" type="time" step="1"></label>
-            <label><span data-t="receiptNumber">Receipt number</span><input data-receipt-field="receipt_number" maxlength="80" dir="auto" autocomplete="off"></label>
-            <label><span data-t="taxInvoiceNumber">Tax invoice number</span><input data-receipt-field="tax_invoice_number" maxlength="80" dir="auto" autocomplete="off"></label>
-            <label><span data-t="cashier">Cashier</span><input data-receipt-field="cashier" maxlength="120" dir="auto" autocomplete="off"></label>
+        <section class="review-items" aria-labelledby="review-items-title">
+          <div class="card-heading review-heading"><h3 id="review-items-title" data-t="lineItems">Line items</h3><button type="button" class="button secondary" id="add-item"><i class="icon plus"></i><span data-t="addItem">Add item</span></button></div>
+          <p class="receipt-item-count"><i class="icon box" aria-hidden="true"></i><span id="review-item-count" role="status"></span></p>
+          <p id="review-status" role="status" hidden></p>
+          <div id="items"></div>
+        </section>
+        <section class="receipt-finances" aria-labelledby="receipt-summary-title">
+          <div class="receipt-finances-heading">
+            <i class="icon receipt" aria-hidden="true"></i>
+            <h3 id="receipt-summary-title" data-t="receiptSummary">Totals and payment</h3>
           </div>
-        </details>
-        <details id="payment-metadata" class="receipt-fields">
-          <summary data-t="paymentDetails">Payment and tax details</summary>
-          <div class="review-fields">
-            <label><span data-t="printedSubtotal">Printed subtotal (₪)</span><input data-receipt-field="subtotal" type="number" inputmode="decimal" min="0" step=".01"></label>
-            <label><span data-t="taxTotal">VAT amount (₪)</span><input data-receipt-field="tax_total" type="number" inputmode="decimal" min="0" step=".01"></label>
-            <label><span data-t="discountTotal">Printed total savings (₪)</span><input data-receipt-field="discount_total" type="number" inputmode="decimal" min="0" step=".01"></label>
-            <label><span data-t="amountPaid">Amount paid or tendered (₪)</span><input data-receipt-field="amount_paid" type="number" inputmode="decimal" min="0" step=".01"></label>
-            <label><span data-t="cashChange">Change returned (₪)</span><input data-receipt-field="change" type="number" inputmode="decimal" min="0" step=".01"></label>
+          <div class="receipt-summary">
+            <div class="receipt-summary-top">
+              <div class="review-fields">
+                <label><span data-t="receiptTotal">Receipt total (₪)</span><input id="total" type="number" inputmode="decimal" min="0" step=".01" required></label>
+                <label><span data-t="receiptDiscount">Receipt-wide discount (₪)</span><input id="discount" type="number" inputmode="decimal" min="0" step=".01" value="0"></label>
+                <label class="review-field-wide"><span data-t="discountTotal">Printed total savings (₪)</span><input data-receipt-field="discount_total" type="number" inputmode="decimal" min="0" step=".01"></label>
+              </div>
+            </div>
+            <div class="receipt-summary-section">
+              <h4 data-t="taxDetails">Subtotal and tax</h4>
+              <div class="review-fields">
+                <label><span data-t="printedSubtotal">Printed subtotal (₪)</span><input data-receipt-field="subtotal" type="number" inputmode="decimal" min="0" step=".01"></label>
+                <label><span data-t="taxTotal">VAT amount (₪)</span><input data-receipt-field="tax_total" type="number" inputmode="decimal" min="0" step=".01"></label>
+              </div>
+            </div>
+            <div class="receipt-summary-section">
+              <div class="card-heading payment-heading"><h4 data-t="payments">Payments</h4><button type="button" class="button secondary" id="add-payment"><i class="icon plus" aria-hidden="true"></i><span data-t="addPayment">Add payment</span></button></div>
+              <div class="review-fields">
+                <label><span data-t="amountPaid">Amount paid or tendered (₪)</span><input data-receipt-field="amount_paid" type="number" inputmode="decimal" min="0" step=".01"></label>
+                <label><span data-t="cashChange">Change returned (₪)</span><input data-receipt-field="change" type="number" inputmode="decimal" min="0" step=".01"></label>
+              </div>
+              <div id="payments"></div>
+            </div>
+            <div id="validation" class="validation"></div>
           </div>
-          <div class="card-heading payment-heading"><h3 data-t="payments">Payments</h3><button type="button" class="button secondary" id="add-payment"><i class="icon plus" aria-hidden="true"></i><span data-t="addPayment">Add payment</span></button></div>
-          <div id="payments"></div>
-        </details>
-        <div class="card-heading review-heading"><h3 data-t="lineItems">Line items</h3><button type="button" class="button secondary" id="add-item"><i class="icon plus"></i><span data-t="addItem">Add item</span></button></div>
-        <div id="items"></div>
-        <div id="validation" class="validation"></div>
-        <label id="accept-row" class="check-label" hidden><input type="checkbox" id="accept"><span data-t="accept">Save with this difference as an adjustment</span></label>
+        </section>
         <div class="form-footer"><button type="submit" class="button primary" id="save"><span class="save-spinner" aria-hidden="true"></span><span id="save-label" data-t="save">Save receipt</span></button></div>
       </form>
       <div id="details" hidden></div>
+    </div>
+  </dialog>
+  <dialog id="photo-viewer" class="photo-viewer" aria-labelledby="photo-viewer-title">
+    <div class="dialog-header">
+      <h2 id="photo-viewer-title" data-t="receiptPhoto">Receipt photo</h2>
+      <div class="photo-viewer-actions">
+        <button type="button" class="button secondary" id="photo-zoom" data-t="actualSize">Actual size</button>
+        <button type="button" class="icon-button" id="close-photo" data-aria="close" aria-label="Close" autofocus><i class="icon close" aria-hidden="true"></i></button>
+      </div>
+    </div>
+    <div id="photo-canvas" class="photo-canvas" tabindex="0" dir="ltr">
+      <img id="full-photo" data-aria="receiptPhoto" aria-label="Receipt photo" alt="Receipt photo">
     </div>
   </dialog>
 </body>

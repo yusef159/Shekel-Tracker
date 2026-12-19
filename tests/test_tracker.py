@@ -77,7 +77,7 @@ class TrackerTests(unittest.TestCase):
         details = self.client.get(f"/api/receipts/{saved.json['id']}").json
         self.assertEqual(details["items"][0]["name"], "חלב 3%")
         self.assertEqual(details["items"][0]["barcode"], "012345678905")
-        self.assertIsNone(details["items"][0]["unit_price"])
+        self.assertEqual(details["items"][0]["unit_price"], 690)
         self.assertIsNone(details["items"][1]["barcode"])
 
     def test_structured_receipt_preserves_weight_and_item_discount(self):
@@ -172,15 +172,12 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual((draft["date"], draft["total"]), ("", None))
         self.assertEqual((draft["items"][0]["quantity"], draft["items"][0]["amount"]), ("", None))
 
-    def test_mismatch_is_transactional_and_requires_confirmation(self):
+    def test_mismatched_total_saves_with_an_adjustment(self):
         draft = self.draft()
         draft["total"] = "15.40"
-        response = self.save(draft)
-        self.assertEqual(response.json["error"], "total_mismatch")
-        self.assertEqual(self.client.get("/api/journal?month=2026-05").json["receipts"], [])
-        draft["acceptAdjustment"] = True
         self.assertEqual(self.save(draft).status_code, 201)
         journal = self.client.get("/api/journal?month=2026-05").json
+        self.assertEqual(journal["total"], 1540)
         self.assertEqual(journal["categories"][-1], {"category": "adjustment", "total": 50})
 
     def test_save_retry_returns_original_receipt(self):
@@ -217,7 +214,11 @@ class TrackerTests(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertEqual(storage.categorize(name), category)
         for name, category in (("חומוס יבש", "pantry"), ("חלב שוקולד", "dairy"),
-                               ("נייר טואלט", "household"), ("עגבניות", "produce")):
+                               ("נייר טואלט", "household"), ("עגבניות", "produce"),
+                               ("כרוב לבן", "produce"), ("סלק טרי", "produce"),
+                               ("חציל חממה", "produce"), ("בטטה", "produce"),
+                               ("קישואים במשקל", "produce"), ("גמבה אדומה", "produce"),
+                               ("ברוקולי קפוא", "frozen"), ("סלט כרוב", "deli")):
             with self.subTest(name=name):
                 self.assertEqual(storage.categorize(name), category)
 
@@ -272,6 +273,8 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(output_format["type"], "json_schema")
         self.assertIn("items", output_format["json_schema"]["schema"]["required"])
         self.assertIn("metadata", output_format["json_schema"]["schema"]["required"])
+        item_schema = output_format["json_schema"]["schema"]["properties"]["items"]["items"]
+        self.assertEqual(item_schema["properties"]["category"]["enum"], list(storage.CATEGORY_NAMES))
 
     @patch.dict("os.environ", {"GEMINI_API_KEY": "google-secret", "MISTRAL_API_KEY": "mistral-secret"})
     @patch("shekel.ocr.requests.post")
@@ -282,24 +285,50 @@ class TrackerTests(unittest.TestCase):
                          {"mistral-ocr-4-1", "gemini-4-neon", "gemini-4-hydrogen"})
         self.assertTrue(all(model["configured"] for model in model_list.json["models"]))
         self.assertNotIn("secret", model_list.get_data(as_text=True))
-        post.return_value = Mock(status_code=200)
-        post.return_value.json.return_value = {
-            "status": "completed",
-            "steps": [
-                {"type": "thought", "content": [{"type": "text", "text": "Ignore this step."}]},
-                {"type": "model_output", "content": [{"type": "text", "text": json.dumps(HEBREW_ANNOTATION)}]},
-            ],
-        }
+
+        def respond(_url, **options):
+            schema = options["json"]["response_format"]["schema"]
+            if schema == ocr.TRANSCRIPTION_SCHEMA:
+                annotation = {"items": [{"name": "חלב 3%", "line_amount": "6.90"}, {"name": "פאק צ'וי"}]}
+            else:
+                items = [
+                    {field: value for field, value in item.items() if value is not None}
+                    for item in HEBREW_ANNOTATION["items"]
+                ]
+                items[0]["category"] = "other"
+                items[1].update(name="פאק צ'וי", category="produce")
+                annotation = {**HEBREW_ANNOTATION, "items": items}
+            response = Mock(status_code=200)
+            response.json.return_value = {
+                "status": "completed",
+                "steps": [
+                    {"type": "thought", "content": [{"type": "text", "text": "Ignore this step."}]},
+                    {"type": "model_output", "content": [{"type": "text", "text": json.dumps(annotation)}]},
+                ],
+            }
+            return response
+
+        post.side_effect = respond
         for model in ("gemini-4-neon", "gemini-4-hydrogen"):
             with self.subTest(model=model):
+                post.reset_mock()
                 response = self.client.post("/api/scan", data={
                     "model": model, "receipt": (io.BytesIO(photo()), "receipt.png"),
                 }, headers=self.headers)
                 self.assertEqual(response.status_code, 200, response.json)
-                self.assertEqual(response.json["items"][1]["name"], "מלפפון")
-                scans = post.call_args_list[-2:]
-                self.assertIn(ocr.TRANSCRIPTION_SCHEMA, [call.kwargs["json"]["response_format"]["schema"] for call in scans])
-                (url,), options = next(call for call in scans if call.kwargs["json"]["response_format"]["schema"] == ocr.RECEIPT_SCHEMA)
+                self.assertEqual(response.json["items"][0]["barcode"], "012345678905")
+                self.assertEqual(response.json["items"][1]["name"], "פאק צ'וי")
+                self.assertEqual(response.json["items"][1]["unit_price"], "4.50")
+                self.assertEqual(storage.categorize("פאק צ'וי"), "other")
+                self.assertEqual([item["category"] for item in response.json["items"]], ["dairy", "produce"])
+                scans = post.call_args_list
+                schemas = [call.kwargs["json"]["response_format"]["schema"] for call in scans]
+                if model == "gemini-4-neon":
+                    self.assertEqual(schemas, [ocr.GEMINI_RECEIPT_SCHEMA])
+                else:
+                    self.assertCountEqual(schemas, [ocr.GEMINI_RECEIPT_SCHEMA, ocr.TRANSCRIPTION_SCHEMA])
+                    self.assertEqual(ocr.TRANSCRIPTION_SCHEMA["properties"]["items"]["items"]["required"], ["name"])
+                (url,), options = next(call for call in scans if call.kwargs["json"]["response_format"]["schema"] == ocr.GEMINI_RECEIPT_SCHEMA)
                 self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/interactions")
                 self.assertEqual(options["headers"]["x-goog-api-key"], "google-secret")
                 self.assertEqual(options["headers"]["Api-Revision"], "2026-05-20")
@@ -307,14 +336,23 @@ class TrackerTests(unittest.TestCase):
                 self.assertEqual(options["timeout"], (5, 85))
                 payload = options["json"]
                 self.assertEqual(payload["model"], model)
+                expected_prompt = ocr.NEON_RECEIPT_PROMPT if model == "gemini-4-neon" else ocr.GEMINI_RECEIPT_PROMPT
+                self.assertEqual(payload["system_instruction"], expected_prompt)
                 self.assertFalse(payload["store"])
                 self.assertEqual(payload["generation_config"], {"thinking_level": "low"})
                 self.assertEqual(payload["response_format"]["mime_type"], "application/json")
                 self.assertIn("items", payload["response_format"]["schema"]["required"])
+                item_schema = payload["response_format"]["schema"]["properties"]["items"]["items"]
+                self.assertEqual(item_schema["required"], ["name", "category"])
+                self.assertEqual(item_schema["properties"]["category"]["enum"], list(storage.CATEGORY_NAMES))
                 self.assertEqual(payload["input"][0]["mime_type"], "image/jpeg")
                 self.assertEqual(payload["input"][0]["resolution"], "high")
                 with Image.open(io.BytesIO(base64.b64decode(payload["input"][0]["data"]))) as prepared:
                     self.assertEqual((prepared.mode, prepared.size), ("RGB", (450, 630)))
+
+        self.assertEqual(self.save(response.json).status_code, 201)
+        item, = self.client.get("/api/products?q=פאק").json
+        self.assertEqual(item["category"], "produce")
 
     def test_literal_rows_remove_inventions_and_preserve_printed_hebrew(self):
         draft = ocr._draft_from_annotation({
@@ -375,10 +413,12 @@ class TrackerTests(unittest.TestCase):
             provider.extract(b"jpeg")
         with self.assertRaisesRegex(ocr.ScanError, "receipt_unreadable"):
             provider.extract_pages([page])
-        self.assertEqual([call.kwargs["timeout"] for call in post.call_args_list], [(5, 85)] * 2 + [(5, 25)] * 2)
+        self.assertEqual([call.kwargs["timeout"] for call in post.call_args_list], [(5, 85), (5, 25)])
+        self.assertTrue(all(call.kwargs["json"]["system_instruction"] == ocr.NEON_RECEIPT_PROMPT
+                            for call in post.call_args_list))
         with self.assertRaisesRegex(ocr.ScanUnavailable, "provider_timeout"):
             provider.extract_pages([page])
-        self.assertEqual(post.call_count, 4)
+        self.assertEqual(post.call_count, 2)
 
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"})
     @patch("shekel.ocr.requests.post")

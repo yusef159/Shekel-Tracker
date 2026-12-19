@@ -46,7 +46,12 @@ CATEGORIES = {
         r"טחינ|סלט|נקניק|פסטרמה|זית(?:ים|י)\b|"
         r"\b(?:hummus|houmous|tahini|salad|sausages?|salami|pastrami|olives)\b"
     ),
-    "produce": r"ירק|פירות|עגבני|מלפפון|תפוח|בננ|אבוקדו|בצל|גזר|פלפל|חסה|לימון|תות|תפוז|apple|banana|tomato|onion|carrot|cucumber|lettuce|berries|pepper|avocado",
+    "produce": (
+        r"ירק|פירות|עגבני|מלפפון|תפוח|בננ|אבוקדו|בצל|גזר|פלפל|חסה|לימון|תות|תפוז|"
+        r"\b(?:כרוב(?:ים|ית|יות)?|חציל(?:ים)?|בטט(?:ה|ות)|סלק|קישוא(?:ים)?|קולו?רבי|"
+        r"גמב(?:ה|ות)|ברוקולי|דלע(?:ת|ות)|דלורית|לפת|צנון|צנוני(?:ת|ות)|שומר|סלרי|כרישה|אספרגוס)\b|"
+        r"apple|banana|tomato|onion|carrot|cucumber|lettuce|berries|pepper|avocado"
+    ),
     "dairy": r"חלב|יוגורט|גבינ|קוטג|ביצי|חמאה|שמנת|milk|yogurt|cheese|cottage|eggs|butter|cream",
     "bakery": r"לחם|פית[הו]|חל[הו]|לחמני|בייגל|מאפה|bread|pita|bagel|rolls|croissant",
     "protein": r"עוף|בקר|טונה|סלמון|בשר|שניצל|דג|chicken|beef|tuna|salmon|meat|fish",
@@ -265,8 +270,6 @@ def save(path, draft):
     if discount > subtotal:
         raise ValidationError("invalid_discount")
     adjustment = total - (subtotal - discount)
-    if adjustment and draft.get("acceptAdjustment") is not True:
-        raise ValidationError("total_mismatch")
 
     with connect(path) as db:
         if request_id:
