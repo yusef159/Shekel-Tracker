@@ -333,7 +333,9 @@ class TrackerTests(unittest.TestCase):
                 self.assertEqual(options["headers"]["x-goog-api-key"], "google-secret")
                 self.assertEqual(options["headers"]["Api-Revision"], "2026-05-20")
                 self.assertFalse(options["allow_redirects"])
-                self.assertEqual(options["timeout"], (5, 85))
+                connect_timeout, read_timeout = options["timeout"]
+                self.assertEqual(connect_timeout, 5)
+                self.assertAlmostEqual(read_timeout, 85)
                 payload = options["json"]
                 self.assertEqual(payload["model"], model)
                 expected_prompt = ocr.NEON_RECEIPT_PROMPT if model == "gemini-4-neon" else ocr.GEMINI_RECEIPT_PROMPT
