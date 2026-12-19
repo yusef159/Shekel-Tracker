@@ -591,6 +591,21 @@ class TrackerTests(unittest.TestCase):
         response.close()
         self.assertEqual(client.post("/api/receipts", json=self.draft()).status_code, 403)
 
+    def test_preferences_are_shared_and_partial_updates_preserve_other_choices(self):
+        laptop = create_app({"TESTING": True, "DATABASE": self.database}).test_client()
+        endpoint = "/api/settings"
+        expected = {"language": "en", "theme": "light", "scan_model": "mistral-ocr-4-1"}
+        self.assertEqual(laptop.get(endpoint).json, expected)
+        expected.update(language="he", scan_model="gemini-4-neon")
+        response = self.client.post(endpoint, json={"language": "he", "scan_model": "gemini-4-neon"}, headers=self.headers)
+        self.assertEqual((response.status_code, response.json), (200, expected))
+        self.assertEqual(laptop.get(endpoint).json, expected)
+
+        expected["theme"] = "dark"
+        self.assertEqual(laptop.post(endpoint, json={"theme": "dark"}, headers=self.headers).json, expected)
+        self.assertEqual(self.client.post(endpoint, json={"language": "xx", "theme": "light"}, headers=self.headers).status_code, 422)
+        self.assertEqual(self.client.get(endpoint).json, expected)
+
     def test_backup_contains_committed_data_and_cannot_overwrite(self):
         self.assertEqual(self.save(self.draft()).status_code, 201)
         destination = self.database.parent / "backup.sqlite3"

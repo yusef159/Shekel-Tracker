@@ -125,6 +125,10 @@ CREATE TABLE IF NOT EXISTS save_requests (
     fingerprint TEXT NOT NULL,
     receipt_id INTEGER NOT NULL REFERENCES receipts(id)
 );
+CREATE TABLE IF NOT EXISTS preferences (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS receipts_date ON receipts(purchased_on);
 CREATE INDEX IF NOT EXISTS items_receipt ON items(receipt_id);
 CREATE INDEX IF NOT EXISTS items_product ON items(product_id);
@@ -153,6 +157,16 @@ def initialize(path):
         for name, kind in (("quantity_unit", "TEXT"), ("unit_price", "INTEGER"), ("barcode", "TEXT")):
             if name not in columns:
                 db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
+
+
+def preferences(path, changes=None):
+    with connect(path) as db:
+        if changes:
+            db.executemany(
+                "INSERT INTO preferences(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+                changes.items(),
+            )
+        return dict(db.execute("SELECT name,value FROM preferences"))
 
 
 def _decimal(value, places, maximum, error):

@@ -1,6 +1,7 @@
 const en = {
   overview: "Overview", receipts: "Receipts", products: "Products", navigation: "Navigation",
   settings: "Settings", displaySettings: "Display", languageLabel: "Language", appearance: "Appearance",
+  settingsLoadError: "Shared settings could not be loaded.", settingsSaveError: "The setting could not be saved.",
   lightMode: "Light mode", darkMode: "Dark mode",
   scanModel: "Receipt scanning model", modelLoading: "Loading scanning models…",
   modelListError: "Scanning models could not be loaded. Refresh to try again.",
@@ -86,6 +87,7 @@ const en = {
 const he = {
   overview: "סקירה", receipts: "קבלות", products: "מוצרים", navigation: "ניווט",
   settings: "הגדרות", displaySettings: "תצוגה", languageLabel: "שפה", appearance: "ערכת צבעים",
+  settingsLoadError: "לא ניתן היה לטעון את ההגדרות המשותפות.", settingsSaveError: "לא ניתן היה לשמור את ההגדרה.",
   lightMode: "מצב בהיר", darkMode: "מצב כהה",
   scanModel: "מודל לסריקת קבלות", modelLoading: "מודלי הסריקה נטענים…",
   modelListError: "לא ניתן לטעון את מודלי הסריקה. כדאי לרענן את הדף ולנסות שוב.",
@@ -202,12 +204,8 @@ const localDate = () => {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 };
 let language = "en";
-try { language = localStorage.getItem("shekel-language") === "he" ? "he" : "en"; } catch {}
-const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
-let themePreference;
-try { themePreference = localStorage.getItem("shekel-theme"); } catch {}
+let themePreference = "light";
 let scanModel;
-try { scanModel = localStorage.getItem("shekel-scan-model"); } catch {}
 let scanModels = [];
 let scanModelsStatus = "modelLoading";
 let month = localDate().slice(0, 7);
@@ -230,9 +228,8 @@ const draftKey = "shekel-receipt-draft";
 const previewKey = "shekel-receipt-preview";
 
 function applyTheme() {
-  const dark = themePreference === "dark" || (themePreference !== "light" && systemTheme.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  $("theme").querySelector(`input[value="${dark ? "dark" : "light"}"]`).checked = true;
+  document.documentElement.dataset.theme = themePreference;
+  $("theme").querySelector(`input[value="${themePreference}"]`).checked = true;
   document.querySelector('meta[name="theme-color"]').content =
     getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
 }
@@ -280,6 +277,35 @@ async function api(path, init) {
     throw new Error(body.error || "error");
   }
   return response.json();
+}
+
+function applyPreferences(preferences) {
+  language = preferences.language;
+  themePreference = preferences.theme;
+  scanModel = preferences.scan_model;
+  applyTheme();
+  applyLanguage();
+}
+
+async function savePreference(name, value) {
+  const settings = $("settings");
+  settings.inert = true;
+  message($("settings-status"));
+  try {
+    const preferences = await api("/api/settings", {
+      method: "POST", headers: {...postHeaders, "Content-Type": "application/json"},
+      body: JSON.stringify({[name]: value}),
+    });
+    const previousLanguage = language;
+    applyPreferences(preferences);
+    if (language !== previousLanguage) render();
+  } catch {
+    applyTheme();
+    applyLanguage();
+    message($("settings-status"), "settingsSaveError");
+  } finally {
+    settings.inert = false;
+  }
 }
 
 function message(element, key) {
@@ -854,23 +880,15 @@ async function showDetails(button) {
 }
 
 $("language").addEventListener("change", (event) => {
-  language = event.target.value;
-  try { localStorage.setItem("shekel-language", language); } catch {}
-  applyLanguage();
-  render();
+  savePreference("language", event.target.value);
 });
 $("theme").addEventListener("change", (event) => {
-  themePreference = event.target.value;
-  try { localStorage.setItem("shekel-theme", themePreference); } catch {}
-  applyTheme();
+  savePreference("theme", event.target.value);
 });
 $("model-options").addEventListener("change", (event) => {
   if (event.target.name !== "scan-model") return;
-  scanModel = event.target.value;
-  try { localStorage.setItem("shekel-scan-model", scanModel); } catch {}
-  showScanModel();
+  savePreference("scan_model", event.target.value);
 });
-systemTheme.addEventListener("change", applyTheme);
 $("previous").addEventListener("click", () => shiftMonth(-1));
 $("next").addEventListener("click", () => shiftMonth(1));
 $("month").addEventListener("click", openMonthPicker);
@@ -975,8 +993,13 @@ $("review").addEventListener("invalid", (event) => {
 }, true);
 $("review").addEventListener("submit", submit);
 window.addEventListener("hashchange", render);
-applyTheme();
-applyLanguage();
+try {
+  applyPreferences(await api("/api/settings"));
+} catch {
+  applyTheme();
+  applyLanguage();
+  message($("settings-status"), "settingsLoadError");
+}
 render();
 loadScanModels();
 restoreDraft();

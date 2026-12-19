@@ -8,6 +8,9 @@ from flask import Flask, jsonify, request, send_from_directory
 
 from . import ocr, storage
 
+PREFERENCE_OPTIONS = {"language": ("en", "he"), "theme": ("light", "dark"), "scan_model": tuple(ocr.SCAN_MODELS)}
+DEFAULT_PREFERENCES = {name: values[0] for name, values in PREFERENCE_OPTIONS.items()}
+
 
 def create_app(config=None):
     app = Flask(__name__, static_url_path="/static")
@@ -52,6 +55,17 @@ def create_app(config=None):
             db.execute("SELECT 1 FROM receipts LIMIT 1").fetchone()
         return jsonify(status="ok")
 
+    @app.route("/api/settings", methods=["GET", "POST"])
+    def settings():
+        changes = None
+        if request.method == "POST":
+            changes = request.get_json(silent=True)
+            if not isinstance(changes, dict) or not changes or any(
+                value not in PREFERENCE_OPTIONS.get(name, ()) for name, value in changes.items()
+            ):
+                return jsonify(error="invalid_settings"), 422
+        return jsonify({**DEFAULT_PREFERENCES, **storage.preferences(app.config["DATABASE"], changes)})
+
     @app.get("/api/scan/models")
     def scan_models():
         return jsonify(models=[
@@ -64,7 +78,9 @@ def create_app(config=None):
         image = request.files.get("receipt")
         if not image:
             return jsonify(error="image_format"), 400
-        model = request.form.get("model", ocr.MistralReceiptProvider.model)
+        model = request.form.get("model")
+        if model is None:
+            model = storage.preferences(app.config["DATABASE"]).get("scan_model", DEFAULT_PREFERENCES["scan_model"])
         if model not in ocr.SCAN_MODELS:
             return jsonify(error="invalid_scan_model"), 400
         provider_factory = (app.config["OCR_PROVIDER"] if model == ocr.MistralReceiptProvider.model

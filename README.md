@@ -23,7 +23,7 @@ Open `http://127.0.0.1:8765`. The development database is created under `data/`.
 
 ## Configure receipt scanning
 
-Open **Settings** to choose the scanning model, language, and appearance. Mistral OCR 4.1 is the default. Set the API key for whichever providers you want to use in the project's `.env`. For direct Flask development, supply the keys in the process environment. Keep API keys out of Git, logs, and client-side code. Run `docker compose up -d --wait` after updating `.env`.
+Open **Settings** to choose the scanning model, language, and appearance. These preferences are stored on the server and shared by devices using the same Shekel Tracker instance. Reload the app on another device to see the current preferences. Mistral OCR 4.1 is the default. Set the API key for whichever providers you want to use in the project's `.env`. For direct Flask development, supply the keys in the process environment. Keep API keys out of Git, logs, and client-side code. Run `docker compose up -d --wait` after updating `.env`.
 
 - `MISTRAL_API_KEY` enables [Mistral OCR 4.1](https://docs.mistral.ai/studio/document-processing). Create it in [Mistral Studio](https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key).
 - `GEMINI_API_KEY` enables [Gemini 4 Neon and Hydrogen](https://aistudio.google.com/docs/choosing-a-model). Create it in [Google AI Studio](https://aistudio.google.com/docs/api-key). Neon requires the paid Gemini API tier. Hydrogen is available on free and paid API tiers.
