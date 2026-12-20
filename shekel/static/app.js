@@ -1,3 +1,5 @@
+import { installPullToRefresh } from "./pull-to-refresh.js";
+
 const en = {
   importFile: "Import PDF or email", pasteEmail: "Paste receipt email", emailBody: "Receipt email text", importEmail: "Import email",
   importingReceipt: "Reading your digital receipt…", invalid_import: "Choose a PDF or saved email (.eml), or paste the email text.",
@@ -2046,6 +2048,17 @@ $("payments").addEventListener("click", (event) => {
 $("review").addEventListener("input", refreshReceiptReview);
 $("review").addEventListener("submit", submit);
 $("save-import-anyway").addEventListener("click", (event) => submit(event, true));
+installPullToRefresh({
+  canStart: () => !saving && !scanRequest,
+  confirmRefresh: () => location.hash !== "#settings" || window.confirm(language === "he"
+    ? "לטעון מחדש את מעקב הקניות? שינויים שלא נשמרו עלולים ללכת לאיבוד."
+    : "Reload Shekel Tracker? Unsaved changes may be lost."),
+  label: (phase) => {
+    if (language === "he") return phase === "release" ? "שחררו לרענון" : "משכו לרענון";
+    return phase === "release" ? "Release to refresh" : "Pull to refresh";
+  },
+});
+
 window.addEventListener("hashchange", render);
 try {
   applyPreferences(await api("/api/settings"));
