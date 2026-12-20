@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f7f2">
+  <meta name="theme-color" content="#f8f6ff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Shekel">
   <title>Shekel Tracker</title>
@@ -18,30 +18,36 @@
     <a class="brand" href="#overview"><span class="brand-mark">₪</span><span>Shekel <b>Tracker</b></span></a>
     <nav class="navigation" aria-label="Navigation" data-aria="navigation">
       <a href="#overview" data-nav="overview"><i class="icon grid"></i><span data-t="overview">Overview</span></a>
-      <a href="#receipts" data-nav="receipts"><i class="icon receipt"></i><span data-t="receipts">Receipts</span></a>
+      <a href="#receipts" data-nav="receipts" data-tone="rose"><i class="icon receipt"></i><span data-t="receipts">Receipts</span></a>
       <button type="button" class="button primary add-button" id="add" aria-haspopup="dialog" aria-controls="editor" data-aria="add" aria-label="Add receipt"><i class="icon plus" aria-hidden="true"></i><span data-t="add">Add receipt</span></button>
-      <a href="#products" data-nav="products"><i class="icon box"></i><span data-t="products">Products</span></a>
-      <a href="#settings" data-nav="settings"><span class="settings-icon" aria-hidden="true">⚙︎</span><span data-t="settings">Settings</span></a>
+      <a href="#products" data-nav="products" data-tone="teal"><i class="icon box"></i><span data-t="products">Products</span></a>
+      <a href="#settings" data-nav="settings" data-tone="blue"><span class="settings-icon" aria-hidden="true">⚙︎</span><span data-t="settings">Settings</span></a>
     </nav>
   </aside>
   <main>
     <header class="topbar">
-      <div><p class="section-name" data-t="workspace">Grocery tracker</p><h1 id="page-title">Overview</h1></div>
+      <div><p class="section-name" data-t="workspace">Grocery tracker</p><h1 id="page-title" tabindex="-1">Overview</h1></div>
     </header>
 
     <section id="month-toolbar" class="month-toolbar">
-      <div class="month-control">
+      <div id="month-control" class="month-control">
         <button type="button" class="icon-button" id="previous" data-aria="previous" aria-label="Previous month"><i class="icon left"></i></button>
         <button type="button" class="button month-trigger" id="month" aria-haspopup="dialog" aria-controls="month-picker" aria-labelledby="month-picker-title month-label"><i class="icon calendar" aria-hidden="true"></i><span id="month-label"></span></button>
         <button type="button" class="icon-button" id="next" data-aria="next" aria-label="Next month"><i class="icon right"></i></button>
       </div>
-      <p class="toolbar-note" data-t="currency">Amounts in Israeli shekels</p>
+      <div id="receipt-date-filter" class="receipt-date-filter" role="group" aria-label="Receipt dates" data-aria="receiptDates" hidden>
+        <button type="button" class="button" id="receipt-all-dates" aria-pressed="true" data-t="allDates">All dates</button>
+        <button type="button" class="button" id="receipt-current-month" aria-pressed="false" data-t="currentMonth">This month</button>
+        <button type="button" class="button receipt-month-choice" id="receipt-month-choice" aria-pressed="false" aria-haspopup="dialog" aria-controls="month-picker">
+          <i class="icon calendar" aria-hidden="true"></i><span id="receipt-month-label"></span><span class="date-filter-chevron" aria-hidden="true"></span>
+        </button>
+      </div>
     </section>
     <p id="page-error" class="error" role="alert" hidden></p>
     <div id="view" aria-live="polite"></div>
     <section id="settings" class="settings" hidden>
       <p id="settings-status" class="error" role="alert" hidden></p>
-      <section class="card settings-card" aria-labelledby="display-settings-title">
+      <section class="card settings-card" data-tone="blue" aria-labelledby="display-settings-title">
         <h2 id="display-settings-title" data-t="displaySettings">Display</h2>
         <div class="settings-display">
           <div class="settings-row">
@@ -60,10 +66,30 @@
           </div>
         </div>
       </section>
-      <section class="card settings-card" aria-labelledby="scan-model-title">
+      <section class="card settings-card" data-tone="teal" aria-labelledby="scan-model-title">
         <h2 id="scan-model-title" data-t="scanModel">Receipt scanning model</h2>
         <div id="model-options" class="model-options" role="radiogroup" aria-labelledby="scan-model-title"></div>
         <p id="model-status" class="hint" role="status"></p>
+      </section>
+      <section class="card settings-card" aria-labelledby="price-alert-settings-title">
+        <h2 id="price-alert-settings-title" data-t="priceAlerts">Price alerts</h2>
+        <form id="price-alert-settings">
+          <fieldset class="alert-directions"><legend data-t="notifyWhen">Notify when prices</legend>
+            <label><input name="increases" type="checkbox" checked><span data-t="priceIncreases">Increase</span></label>
+            <label><input name="decreases" type="checkbox" checked><span data-t="priceDecreases">Decrease</span></label>
+          </fieldset>
+          <div class="review-fields">
+            <label><span data-t="priceThreshold">Minimum change (%)</span><input name="threshold" type="number" min="1" max="100" value="10" required></label>
+            <label><span data-t="priceMinPurchases">Minimum purchases in 90 days</span><input name="min_purchases" type="number" min="2" max="30" value="3" required></label>
+          </div>
+          <p class="hint" data-t="priceAlertSettingsHint">Alerts appear in the tracker and compare prices for the same product, store, and unit.</p>
+          <p id="price-alert-settings-status" class="hint" role="status" hidden></p>
+          <div class="form-footer"><button type="submit" class="button primary" data-t="saveAlertSettings">Save alert settings</button></div>
+        </form>
+      </section>
+      <section class="card settings-card settings-data" aria-labelledby="tracker-data-title">
+        <h2 id="tracker-data-title" data-t="trackerData">Tracker data</h2>
+        <button type="button" id="delete-all-data" class="button destructive" data-t="deleteAllData" aria-haspopup="dialog">Delete all data</button>
       </section>
     </section>
   </main>
@@ -85,9 +111,26 @@
     </div>
   </dialog>
 
+  <dialog id="budget-dialog" class="budget-dialog" aria-labelledby="budget-dialog-title" aria-describedby="budget-dialog-month">
+    <div class="dialog-header">
+      <div><h2 id="budget-dialog-title">Edit budget limits</h2><p id="budget-dialog-month" class="hint"></p></div>
+      <button type="button" class="icon-button" id="close-budget-dialog" data-aria="close" aria-label="Close" autofocus><i class="icon close" aria-hidden="true"></i></button>
+    </div>
+    <form id="budget-form">
+      <div class="dialog-body budget-dialog-body">
+        <div id="budget-fields"></div>
+        <p id="budget-error" class="error" role="alert" tabindex="-1" hidden></p>
+      </div>
+      <footer class="budget-dialog-footer">
+        <button type="button" class="button secondary" id="cancel-budget-dialog" data-t="cancel">Cancel</button>
+        <button type="submit" class="button primary" id="save-budgets">Save limits</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="dialog-header">
-      <div><p class="section-name" data-t="receipts">Receipts</p><h2 id="editor-title" data-t="add">Add receipt</h2></div>
+      <div><p class="section-name" data-t="receipts">Receipts</p><h2 id="editor-title" data-t="add" dir="auto">Add receipt</h2></div>
       <button type="button" class="icon-button" id="close" data-aria="close" aria-label="Close"><i class="icon close"></i></button>
     </div>
     <div class="dialog-body">
@@ -99,9 +142,15 @@
           <div class="actions">
             <label class="button primary"><input type="file" id="camera" accept="image/*" capture="environment"><i class="icon camera"></i><span data-t="take">Take photo</span></label>
             <label class="button secondary"><input type="file" id="upload" accept="image/*,.heic,.heif"><i class="icon upload"></i><span data-t="upload">Upload photo</span></label>
+            <label class="button secondary"><input type="file" id="import-file" accept=".pdf,.eml,application/pdf,message/rfc822"><i class="icon receipt"></i><span data-t="importFile">Import PDF or email</span></label>
           </div>
           <p class="privacy-note" id="scan-model-note" data-t="privacy">The selected provider processes the photo. Shekel Tracker does not save it on the server.</p>
         </div>
+        <details class="receipt-fields" id="email-import-panel">
+          <summary data-t="pasteEmail">Paste receipt email</summary>
+          <form id="email-import"><label><span class="hint" data-t="emailBody">Receipt email text</span><textarea id="email-body" rows="5" maxlength="60000" dir="auto" required></textarea></label>
+            <button type="submit" class="button secondary" data-t="importEmail">Import email</button></form>
+        </details>
         <button type="button" class="link-button" id="manual" data-t="manual">Enter manually</button>
       </section>
       <div class="scan-feedback">
@@ -118,7 +167,7 @@
           <img id="photo-preview" alt=""><span data-t="viewPhoto">View full photo</span>
         </button>
       </div>
-      <form id="review" hidden>
+      <form id="review" novalidate hidden>
         <div class="review-overview">
           <div id="review-photo"></div>
           <div class="review-fields">
@@ -138,7 +187,8 @@
           </details>
         </div>
         <section class="review-items" aria-labelledby="review-items-title">
-          <div class="card-heading review-heading"><h3 id="review-items-title" data-t="lineItems">Line items</h3><button type="button" class="button secondary" id="add-item"><i class="icon plus"></i><span data-t="addItem">Add item</span></button></div>
+          <div class="card-heading review-heading"><h3 id="review-items-title" data-t="lineItems">Line items</h3><button type="button" class="button secondary" id="add-item" aria-describedby="review-items-error"><i class="icon plus"></i><span data-t="addItem">Add item</span></button></div>
+          <p id="review-items-error" class="field-error" hidden></p>
           <p class="receipt-item-count"><i class="icon box" aria-hidden="true"></i><span id="review-item-count" role="status"></span></p>
           <p id="review-status" role="status" hidden></p>
           <div id="items"></div>
@@ -174,10 +224,29 @@
             <div id="validation" class="validation"></div>
           </div>
         </section>
+        <div id="import-duplicate" class="error" role="alert" tabindex="-1" hidden>
+          <strong data-t="duplicate_import">This import may already be saved.</strong>
+          <ul id="import-matches"></ul>
+          <button type="button" class="button secondary" id="save-import-anyway" data-t="saveImportAnyway">Save as a separate receipt</button>
+        </div>
         <div class="form-footer"><button type="submit" class="button primary" id="save"><span class="save-spinner" aria-hidden="true"></span><span id="save-label" data-t="save">Save receipt</span></button></div>
       </form>
       <div id="details" hidden></div>
     </div>
+  </dialog>
+  <dialog id="delete-dialog" class="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-help">
+    <div class="dialog-header">
+      <h2 id="delete-title"></h2>
+    </div>
+    <form id="delete-form" class="dialog-body">
+      <p id="delete-summary" class="delete-summary" hidden></p>
+      <p id="delete-help"></p>
+      <p id="delete-error" class="error" role="alert" hidden></p>
+      <div class="form-footer">
+        <button type="button" id="cancel-delete" class="button secondary" data-t="cancel" autofocus>Cancel</button>
+        <button type="submit" id="confirm-delete" class="button destructive"></button>
+      </div>
+    </form>
   </dialog>
   <dialog id="photo-viewer" class="photo-viewer" aria-labelledby="photo-viewer-title">
     <div class="dialog-header">

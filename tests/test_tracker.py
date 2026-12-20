@@ -1,9 +1,9 @@
 import base64
 import io
 import json
-import sqlite3
 import tempfile
 import unittest
+from email.message import EmailMessage
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -115,7 +115,7 @@ class TrackerTests(unittest.TestCase):
 
     def test_migration_keeps_legacy_receipt_items_with_unknown_units_and_rates(self):
         legacy_path = self.database.parent / "legacy.sqlite3"
-        with sqlite3.connect(legacy_path) as db:
+        with storage.connect(legacy_path) as db:
             db.executescript(storage.SCHEMA.replace("    quantity_unit TEXT,\n    unit_price INTEGER,\n    barcode TEXT,\n", ""))
             db.execute("DROP TABLE receipt_metadata")
             db.execute("INSERT INTO receipts VALUES (1, 'Market', 'market', '2026-05-21', 690, 0, 0)")
@@ -194,10 +194,341 @@ class TrackerTests(unittest.TestCase):
         draft["items"][0]["category"] = "other"
         self.assertEqual(self.save(draft).status_code, 201)
         draft["items"][0]["name"] = "חָלָב   3%"
+        draft["date"] = "2026-05-22"
         del draft["items"][0]["category"]
         self.assertEqual(self.save(draft).status_code, 201)
         item, = self.client.get("/api/products?q=חלב").json
         self.assertEqual((item["category"], item["purchases"]), ("other", 2))
+
+    def test_barcode_identity_and_hebrew_alias_search(self):
+        def product(day, merchant, name, barcode=None):
+            draft = {"merchant": merchant, "date": f"2026-05-{day:02}", "total": "10",
+                     "items": [{"name": name, "barcode": barcode, "quantity": "1", "amount": "10"}]}
+            saved = self.save(draft)
+            self.assertEqual(saved.status_code, 201, saved.json)
+            return storage.detail(self.database, saved.json["id"])["items"][0]["product_id"]
+
+        milk = product(1, "Store A", "חלב תנובה 3%", "012345678905")
+        self.assertEqual(milk, product(2, "Store B", "ח' תנ' 1 ל׳", "0012345678905"))
+        self.assertNotEqual(milk, product(3, "Store A", "חלב תנובה 3%", "012345678912"))
+        self.assertNotEqual(milk, product(4, "Store A", "חלב תנובה 3%"))
+        self.assertEqual(self.client.get("/api/products", query_string={"q": "ח' תנ'"}).json[0]["id"], milk)
+        self.assertEqual(self.client.get("/api/products?q=00012345678905").json[0]["purchases"], 2)
+        rice = product(6, "Store A", "אורז 500 גר׳")
+        self.assertEqual(rice, product(7, "Store B", "אוֹרֶז 500גרם"))
+        self.assertNotEqual(rice, product(8, "Store B", "אורז 550 גרם"))
+        self.assertNotEqual(product(9, "Store A", "חלב 1.5%"), product(10, "Store A", "חלב 15%"))
+        self.assertNotEqual(product(11, "Store A", "גבינה 5%"), product(12, "Store A", "גבינה 5"))
+        self.assertNotEqual(product(13, "Store A", "עגבניות", "2000000000008"),
+                            product(14, "Store B", "עגבניות", "2000000000008"))
+
+    def test_product_migration_repairs_old_name_groups_and_preserves_receipts(self):
+        with storage.connect(self.database) as db:
+            db.execute("PRAGMA user_version=0")
+            db.executemany("INSERT INTO products VALUES(?,?,?,?)", [
+                (1, "חלב 3%", "חלב 3", "other"), (2, "חלב תנובה", "חלב תנובה", "dairy"),
+            ])
+            for receipt_id, product_id, name, barcode, category in [
+                (1, 1, "חלב 3%", "012345678905", "other"),
+                (2, 1, "חלב 3%", "012345678912", "dairy"),
+                (3, 2, "חלב תנובה", "012345678905", "dairy"),
+            ]:
+                db.execute("INSERT INTO receipts VALUES(?, 'Market', 'market', '2026-05-21', 700, 0, 0)",
+                           (receipt_id,))
+                db.execute(
+                    """INSERT INTO items(receipt_id,product_id,name,barcode,category,quantity,amount,discount)
+                    VALUES(?,?,?,?,?,'1',700,0)""", (receipt_id, product_id, name, barcode, category),
+                )
+        storage.initialize(self.database)
+        storage.initialize(self.database)
+        first, second, third = [storage.detail(self.database, index)["items"][0] for index in (1, 2, 3)]
+        self.assertEqual(first["product_id"], third["product_id"])
+        self.assertNotEqual(first["product_id"], second["product_id"])
+        self.assertEqual((first["category"], third["name"], third["amount"]), ("other", "חלב תנובה", 700))
+        with storage.connect(self.database) as db:
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_identical_receipts_save_separately_and_retries_return_the_same_id(self):
+        draft = {**self.draft(), "requestId": "1" * 32, "metadata": {"receipt_number": "123"}}
+        first = self.save(draft)
+        self.assertEqual(first.status_code, 201)
+        copy = {**draft, "requestId": "2" * 32}
+        second = self.save(copy)
+        self.assertEqual(second.status_code, 201)
+        self.assertNotEqual(second.json["id"], first.json["id"])
+        self.assertEqual(self.save(copy).json, second.json)
+        self.assertEqual(len(self.client.get("/api/receipts").json), 2)
+
+    def test_receipt_history_keeps_both_months_and_original_line_items(self):
+        first_id = self.save({**self.draft(), "merchant": "First Market"}).json["id"]
+        first = self.client.get(f"/api/receipts/{first_id}").json
+        second_id = self.save({**self.draft(), "date": "2026-04-22", "merchant": "Second Market"}).json["id"]
+        history = self.client.get("/api/receipts").json
+        self.assertEqual([(row["id"], row["item_count"]) for row in history], [(first_id, 2), (second_id, 2)])
+        self.assertEqual(self.client.get(f"/api/receipts/{first_id}").json, first)
+        filtered = self.client.get("/api/receipts?month=2026-05").json
+        self.assertEqual([row["id"] for row in filtered], [first_id])
+        self.assertEqual(self.client.get("/api/receipts?month=2026-13").status_code, 400)
+        overview = self.client.get("/api/journal?month=2026-05&compare=2026-04").json
+        self.assertEqual([row["id"] for row in overview["receipts"]], [first_id])
+        self.assertEqual([row["id"] for row in overview["recent_receipts"]], [second_id, first_id])
+        self.assertEqual(overview["total"], first["total"])
+
+    def test_delete_receipt_removes_related_data_and_keeps_shared_products(self):
+        first = {**self.draft(), "requestId": "d" * 32, "metadata": {"receipt_number": "123"}}
+        first_id = self.save(first).json["id"]
+        first_details = self.client.get(f"/api/receipts/{first_id}").json
+        shared, exclusive = (item["product_id"] for item in first_details["items"])
+        remaining_line = {**first["items"][0], "name": "חלב תנובה", "category": "dairy", "amount": "8.00"}
+        second = {**first, "requestId": "e" * 32, "date": "2026-05-24", "total": "8.00", "discount": "0",
+                  "items": [remaining_line]}
+        second_id = self.save(second).json["id"]
+        second_details = self.client.get(f"/api/receipts/{second_id}").json
+        self.client.post("/api/budgets?month=2026-05", headers=self.headers, json={"overall": "20.00"})
+
+        url = f"/api/receipts/{first_id}"
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.delete(url, headers=self.headers).status_code, 204)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/receipts/{second_id}").json, second_details)
+        self.assertEqual(self.save(second).json["id"], second_id)
+        self.assertEqual([receipt["id"] for receipt in self.client.get("/api/receipts").json], [second_id])
+        history = self.client.get(f"/api/products/{shared}/prices").json
+        self.assertEqual([(row["purchased_on"], row["amount"]) for row in history], [("2026-05-24", 800)])
+        self.assertEqual(self.client.get(f"/api/products/{exclusive}/prices").json, [])
+        product, = self.client.get("/api/products").json
+        self.assertEqual((product["id"], product["name"], product["category"]), (shared, "חלב תנובה", "dairy"))
+        overview = self.client.get("/api/journal?month=2026-05&compare=2026-04").json
+        self.assertEqual(overview["total"], 800)
+        self.assertEqual(overview["budgets"][0]["spent"], 800)
+        with storage.connect(self.database) as db:
+            for table in ("receipt_metadata", "items", "save_requests"):
+                self.assertIsNone(db.execute(f"SELECT 1 FROM {table} WHERE receipt_id=?", (first_id,)).fetchone())
+            self.assertIsNone(db.execute("SELECT 1 FROM products WHERE id=?", (exclusive,)).fetchone())
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_deleted_receipt_ids_stay_retired_after_restart(self):
+        receipt_id = self.save(self.draft()).json["id"]
+        url = f"/api/receipts/{receipt_id}"
+        self.assertEqual(self.client.delete(url, headers=self.headers).status_code, 204)
+        storage.initialize(self.database)
+        next_id = self.save(self.draft()).json["id"]
+        self.assertGreater(next_id, receipt_id)
+        self.assertEqual(self.client.delete(url, headers=self.headers).status_code, 204)
+        self.assertEqual(self.client.get(f"/api/receipts/{next_id}").status_code, 200)
+
+    def test_delete_all_data_resets_receipts_products_budgets_and_preferences(self):
+        draft = {**self.draft(), "requestId": "f" * 32, "metadata": {"receipt_number": "123"}}
+        receipt_id = self.save(draft).json["id"]
+        self.client.post("/api/settings", headers=self.headers, json={"language": "he", "theme": "dark"})
+        self.client.post("/api/budgets?month=2026-05", headers=self.headers, json={"overall": "50", "dairy": "10"})
+
+        endpoint = "/api/settings/data"
+        self.assertEqual(self.client.delete(endpoint).status_code, 403)
+        self.assertEqual(self.client.get(f"/api/receipts/{receipt_id}").status_code, 200)
+        expected = {"language": "en", "theme": "light", "scan_model": "mistral-ocr-4-1"}
+        response = self.client.delete(endpoint, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, expected)
+        self.assertEqual(self.client.get("/api/settings").json, expected)
+        self.assertEqual(self.client.get(f"/api/receipts/{receipt_id}").status_code, 404)
+        for url in ("/api/receipts", "/api/products", "/api/budgets?month=2026-05"):
+            self.assertEqual(self.client.get(url).json, [])
+        overview = self.client.get("/api/journal?month=2026-05&compare=2026-04").json
+        self.assertEqual((overview["total"], overview["recent_receipts"]), (0, []))
+        with storage.connect(self.database) as db:
+            for table in ("receipt_metadata", "items", "save_requests", "products", "preferences"):
+                self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+        self.assertEqual(self.client.delete(endpoint, headers=self.headers).status_code, 200)
+        self.assertGreater(self.save(draft).json["id"], receipt_id)
+
+    def test_price_report_compares_store_rates_and_applies_line_discounts(self):
+        for merchant, date, amounts in [
+            ("Market A", "2026-04-20", [("8", "0")]),
+            ("Market A", "2026-05-20", [("9", "1"), ("10", "0")]),
+            ("Market B", "2026-05-21", [("7", "1")]),
+        ]:
+            draft = {"merchant": merchant, "date": date, "total": str(sum(int(a) - int(d) for a, d in amounts)),
+                     "items": [{"name": "חלב", "barcode": "012345678905", "quantity": "1",
+                                "quantity_unit": "piece", "unit_price": amount,
+                                "amount": amount, "discount": discount} for amount, discount in amounts]}
+            self.assertEqual(self.save(draft).status_code, 201)
+        milk, = self.client.get("/api/products").json
+        report = self.client.get(f"/api/products/{milk['id']}/prices?summary=1").json
+        self.assertEqual({row["merchant"]: row["effective_rate"] for row in report["stores"]},
+                         {"Market A": 900, "Market B": 600})
+        self.assertEqual([(row["effective_rate"], row["rate_change"], row["discount"]) for row in report["history"]],
+                         [(600, None, 100), (1000, 200, 0), (800, 0, 100), (800, None, 0)])
+        by_weight = {"merchant": "Market A", "date": "2026-05-21", "total": "10",
+                     "items": [{"name": "חלב", "barcode": "012345678905", "quantity": "0.5",
+                                "quantity_unit": "kg", "amount": "10"}]}
+        self.assertEqual(self.save(by_weight).status_code, 201)
+        report = self.client.get(f"/api/products/{milk['id']}/prices?summary=1").json
+        self.assertEqual({(row["merchant"], row["quantity_unit"]): row["effective_rate"] for row in report["stores"]},
+                         {("Market A", "piece"): 900, ("Market B", "piece"): 600, ("Market A", "kg"): 2000})
+        self.assertIsNone(report["history"][0]["rate_change"])
+
+    def test_supermarket_comparison_filters_products_and_returns_dated_recorded_lows(self):
+        for day, merchant, name, price in [
+            (1, "Market A", "Milk", "5"), (2, "Market B", "Milk", "7"),
+            (3, "Market A", "Milk", "8"), (3, "Market A", "Bread", "4"),
+        ]:
+            draft = {"merchant": merchant, "date": f"2026-05-0{day}", "total": price,
+                     "items": [{"name": name, "quantity": "1", "quantity_unit": "piece", "amount": price}]}
+            self.assertEqual(self.save(draft).status_code, 201)
+        product, = self.client.get("/api/products?compare=1").json
+        self.assertEqual(product["name"], "Milk")
+        stores = self.client.get(f"/api/products/{product['id']}/prices?summary=1").json["stores"]
+        first = next(row for row in stores if row["merchant"] == "Market A")
+        self.assertEqual((first["effective_rate"], first["purchased_on"], first["recorded_low"], first["recorded_low_date"]),
+                         (800, "2026-05-03", 500, "2026-05-01"))
+
+    def test_digital_receipt_imports_extract_and_require_confirmation_for_matches(self):
+        provider = Mock()
+        provider.extract_pdf.side_effect = lambda _data: self.draft()
+        provider.extract_text.side_effect = lambda _text: self.draft()
+        self.app.config["OCR_PROVIDER"] = lambda: provider
+        pdf = io.BytesIO()
+        with Image.new("RGB", (100, 100), "white") as page:
+            page.save(pdf, "PDF")
+        payload = pdf.getvalue()
+
+        def upload(data, filename):
+            return self.client.post("/api/import-receipt", data={"receipt": (io.BytesIO(data), filename)},
+                                    headers=self.headers)
+
+        imported = upload(payload, "receipt.pdf")
+        self.assertEqual(imported.status_code, 200, imported.json)
+        provider.extract_pdf.assert_called_with(payload)
+        self.assertEqual(imported.json["items"][0]["category"], "dairy")
+        ordinary = self.save(self.draft())
+        first = self.save(imported.json)
+        self.assertEqual(first.status_code, 409)
+        saved = self.save({**imported.json, "confirmedImportMatches": [ordinary.json["id"]]})
+        self.assertEqual(saved.status_code, 201)
+        attached = EmailMessage()
+        attached["Subject"] = "Receipt attached"
+        attached.set_content("Your receipt is attached.")
+        attached.add_attachment(payload, maintype="application", subtype="pdf", filename="invoice.pdf")
+        mailed = upload(attached.as_bytes(), "message.eml")
+        self.assertEqual(mailed.json["importFingerprint"], imported.json["importFingerprint"])
+        self.assertEqual(self.save({**mailed.json, "merchant": "OCR variation"}).status_code, 409)
+        attached.add_attachment(payload, maintype="application", subtype="pdf", filename="invoice2.pdf")
+        self.assertEqual(upload(attached.as_bytes(), "message.eml").json["error"], "import_multiple_attachments")
+
+        email = EmailMessage()
+        email["Subject"] = "Receipt"
+        email.set_content("<style>Ignored</style><p>Milk ₪6.90</p><img src='https://example.org/tracker'>", subtype="html")
+        self.assertEqual(upload(email.as_bytes(), "receipt.eml").status_code, 200)
+        self.assertEqual(provider.extract_text.call_args.args[0].strip(), "Milk ₪6.90")
+        pasted = self.client.post("/api/import-receipt", data={"email_text": "Milk ₪6.90"}, headers=self.headers)
+        self.assertEqual(pasted.status_code, 200)
+        self.assertEqual(pasted.json["importFingerprint"], upload(email.as_bytes(), "receipt.eml").json["importFingerprint"])
+        self.assertEqual(upload(b"bad file", "receipt.pdf").json["error"], "invalid_pdf_import")
+
+    def test_price_alerts_respect_frequency_threshold_direction_and_read_state(self):
+        settings = "/api/price-alerts/settings"
+        url = "/api/price-alerts"
+
+        def buy(day, price, merchant="Market A", unit="piece"):
+            receipt = {"merchant": merchant, "date": f"2026-05-{day:02}", "total": price,
+                       "items": [{"name": "Milk", "quantity": "1", "quantity_unit": unit, "amount": price}]}
+            return self.save(receipt).json["id"]
+
+        self.assertEqual(self.client.post(settings, headers=self.headers,
+                                        json={"increases": True, "decreases": False, "threshold": 10,
+                                              "min_purchases": 3}).status_code, 200)
+        buy(1, "10")
+        buy(2, "12")
+        buy(3, "12.50")
+        buy(3, "42", merchant="Market B")
+        buy(3, "20", unit="kg")
+        self.assertEqual(self.client.get(url).json["unread"], 0)
+        increase = buy(4, "15")
+        buy(5, "10")
+        alerts = self.client.get(url).json
+        self.assertEqual((alerts["unread"], len(alerts["alerts"])), (1, 1))
+        alert, = alerts["alerts"]
+        self.assertEqual((alert["receipt_id"], alert["previous_rate"], alert["current_rate"]), (increase, 1250, 1500))
+        self.assertEqual(self.client.post("/api/price-alerts/read", headers=self.headers).status_code, 204)
+        self.assertEqual(self.client.get(url).json["unread"], 0)
+        self.client.post(settings, headers=self.headers, json={**alerts["settings"], "decreases": True})
+        decrease = buy(6, "9")
+        self.assertEqual(self.client.get(url).json["alerts"][0]["receipt_id"], decrease)
+        self.assertEqual(self.client.delete(f"/api/receipts/{decrease}", headers=self.headers).status_code, 204)
+        self.assertEqual(len(self.client.get(url).json["alerts"]), 1)
+
+    @patch.dict("os.environ", {"MISTRAL_API_KEY": "test-key", "GEMINI_API_KEY": "test-key"})
+    @patch("shekel.ocr._post_json")
+    def test_digital_import_adapters_use_provider_document_and_text_input(self, post):
+        annotation = json.dumps(HEBREW_ANNOTATION)
+        mistral = ocr.MistralReceiptProvider()
+        post.return_value = {"document_annotation": annotation}
+        payload = b"%PDF-1.4"
+        self.assertEqual(mistral.extract_pdf(payload)["merchant"], HEBREW_ANNOTATION["merchant"])
+        document = post.call_args.args[1]["document"]
+        self.assertEqual(base64.b64decode(document["document_url"].split(",", 1)[1]), payload)
+        post.return_value = {"choices": [{"message": {"content": annotation}}]}
+        self.assertEqual(mistral.extract_text("Receipt body")["total"], HEBREW_ANNOTATION["total"])
+        self.assertEqual(post.call_args.args[1]["messages"][-1], {"role": "user", "content": "Receipt body"})
+        self.assertTrue(post.call_args.args[0].endswith("/chat/completions"))
+
+        gemini = ocr.GeminiReceiptProvider("gemini-4-neon")
+        post.return_value = {"status": "completed", "steps": [
+            {"type": "model_output", "content": [{"type": "text", "text": annotation}]},
+        ]}
+        self.assertEqual(gemini.extract_text("Receipt body")["total"], HEBREW_ANNOTATION["total"])
+        self.assertEqual(post.call_args.args[1]["input"], "Receipt body")
+        self.assertFalse(post.call_args.args[1]["store"])
+        self.assertEqual(gemini.extract_pdf(payload)["total"], HEBREW_ANNOTATION["total"])
+        self.assertEqual(post.call_args.args[1]["input"][0]["mime_type"], "application/pdf")
+
+    def test_overview_comparison_and_monthly_budget_thresholds(self):
+        url = "/api/budgets?month=2026-05"
+        response = self.client.post(url, headers=self.headers, json={"overall": "17", "dairy": "6.90"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({row["status"] for row in response.json}, {"on_track"})
+        self.assertEqual(self.save(self.draft()).status_code, 201)
+        self.assertEqual(self.save({**self.draft(), "date": "2026-03-19", "total": "7.00",
+                                    "merchant": "Market B"}).status_code, 201)
+        result = self.client.get("/api/journal?month=2026-05&compare=2026-03").json
+        overall, dairy = result["budgets"]
+        self.assertEqual((overall["spent"], overall["status"]), (1490, "approaching"))
+        self.assertEqual((dairy["spent"], dairy["status"]), (690, "reached"))
+        comparison = result["comparison"]
+        self.assertEqual((comparison["previous_total"], comparison["previous_trips"]), (700, 1))
+        self.assertEqual({row["label"]: row["change"] for row in comparison["stores"]},
+                         {"שופרסל דיל": 1490, "Market B": -700})
+        self.assertEqual(next(row["change"] for row in comparison["categories"] if row["label"] == "dairy"), 0)
+        self.assertEqual([(row["month"], row["trips"]) for row in result["trend"]][-3:],
+                         [("2026-03", 1), ("2026-04", 0), ("2026-05", 1)])
+        self.assertEqual(self.client.get("/api/budgets?month=2026-03").json, [])
+        invalid = self.client.post(url, headers=self.headers, json={"overall": "0", "dairy": None})
+        self.assertEqual(invalid.status_code, 422)
+        self.assertEqual(len(self.client.get(url).json), 2)
+        updated = self.client.post(url, headers=self.headers, json={"overall": "12", "dairy": None}).json
+        self.assertEqual([(row["category"], row["status"], row["remaining"]) for row in updated],
+                         [("overall", "exceeded", -290)])
+
+    def test_spending_trend_ranges_and_all_saved_months(self):
+        endpoint = "/api/spending-trend?month=2026-05"
+        self.assertEqual(self.client.get(endpoint + "&range=all").json, [])
+        for date in ("2015-01-01", "2026-05-01", "2026-07-01"):
+            self.assertEqual(self.save({**self.draft(), "date": date}).status_code, 201)
+        for value, length, start in (("6m", 6, "2025-12"), ("1y", 12, "2025-06"),
+                                     ("2y", 24, "2024-06"), ("5y", 60, "2021-06")):
+            with self.subTest(range=value):
+                trend = self.client.get(f"{endpoint}&range={value}").json
+                self.assertEqual((len(trend), trend[0]["month"], trend[-1]["month"]), (length, start, "2026-05"))
+                self.assertEqual(trend[-2], {"month": "2026-04", "total": 0, "trips": 0})
+        history = self.client.get(endpoint + "&range=all").json
+        self.assertEqual([row["month"] for row in history], ["2015-01", "2026-05", "2026-07"])
+        self.assertEqual(self.client.get(endpoint + "&range=forever").status_code, 400)
+        overview = self.client.get("/api/journal?month=2026-05&compare=2026-04&range=1y").json
+        self.assertEqual(len(overview["trend"]), 12)
+        self.assertEqual((overview["total"], overview["comparison"]["previous_total"]), (1490, 0))
 
     def test_new_categories_suggest_specific_products_and_appear_in_reports(self):
         cases = {
@@ -612,7 +943,7 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(self.save(self.draft()).status_code, 201)
         destination = self.database.parent / "backup.sqlite3"
         storage.backup(self.database, destination)
-        with sqlite3.connect(destination) as db:
+        with storage.connect(destination) as db:
             self.assertEqual(db.execute("SELECT total FROM receipts").fetchone()[0], 1490)
         with self.assertRaises(FileExistsError):
             storage.backup(self.database, destination)

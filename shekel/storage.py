@@ -3,6 +3,7 @@ import json
 import re
 import sqlite3
 import unicodedata
+from collections import Counter
 from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -76,6 +77,13 @@ class ValidationError(Exception):
     pass
 
 
+class DuplicateImport(Exception):
+    def __init__(self, matches):
+        self.matches = matches
+
+
+ALERT_DEFAULTS = {"increases": True, "decreases": True, "threshold": 10, "min_purchases": 3}
+
 def normalize(name):
     name = "".join(char for char in unicodedata.normalize("NFKC", name).casefold()
                    if unicodedata.category(char) not in {"Mn", "Cf"})
@@ -85,6 +93,67 @@ def normalize(name):
 def categorize(name):
     name = normalize(name)
     return next((category for category, pattern in CATEGORIES.items() if re.search(pattern, name)), "other")
+
+
+def product_name_key(name):
+    name = "".join(char for char in unicodedata.normalize("NFKC", name).casefold()
+                   if unicodedata.category(char) not in {"Mn", "Cf"})
+    name = name.translate(str.maketrans({"׳": "'", "״": '"', "’": "'", "“": '"', "”": '"'}))
+    for abbreviation, full in ((r'תמ"ל', "תרכובת מזון לתינוקות"), (r'חד"פ', "חד פעמי"),
+                               (r'תפו"א', "תפוח אדמה")):
+        name = re.sub(rf"(?<!\w){abbreviation}(?!\w)", full, name)
+    name = re.sub(r"(?<=\d)[×x](?=\d)|×", " x ", name)
+    # Expand only measurement abbreviations next to a number. Keep size, fat,
+    # flavor, brand and pack counts in the identity.
+    for pattern, unit in ((r"ג(?:ר(?:ם)?)?", "גרם"), (r"""ק[\s'"]*ג""", "קילוגרם"),
+                          (r"""מ[\s'"]*ל""", "מיליליטר"), (r"ל(?:יטר)?", "ליטר")):
+        name = re.sub(rf"""(\d)\s*(?:{pattern})['"]?(?!\w)""", rf"\1 {unit}", name)
+    tokens = re.findall(r"""\d+(?:[.,]\d+)?(?:\s*%)?|[^\W\d_]+(?:['"][^\W\d_]+)*|[%&+/]""", name)
+    return " ".join(re.sub(r"\s+", "", token).replace(",", ".") for token in tokens)
+
+
+def global_barcode(barcode):
+    if barcode is None or not re.fullmatch(r"[0-9]{8}|[0-9]{12,14}", barcode):
+        return None
+    check = sum(int(digit) * (3 if index % 2 == 0 else 1)
+                for index, digit in enumerate(reversed(barcode[:-1])))
+    if (check + int(barcode[-1])) % 10 or len(set(barcode)) == 1:
+        return None
+    # Restricted circulation numbers may encode a store SKU, weight or price.
+    if len(barcode) == 8 and barcode.startswith("2"):
+        return None
+    ean_prefix = barcode.zfill(14)[1:3]
+    if ean_prefix in {"02", "04", "05", "98", "99"} or 20 <= int(ean_prefix) <= 29:
+        return None
+    return barcode.zfill(14)
+
+
+def product_identity(name, barcode, quantity_unit, merchant_key):
+    if code := global_barcode(barcode):
+        return f"gtin:{code}"
+    name_key = product_name_key(name) or normalize(name)
+    unit = "kg" if quantity_unit == "kg" else "item"
+    if barcode:
+        return "local:" + json.dumps([merchant_key, barcode.upper(), unit, name_key], ensure_ascii=False)
+    return f"name:{unit}:{name_key}"
+
+
+def resolve_product(db, name, category, quantity_unit, barcode, merchant_key, legacy_id=None):
+    key = product_identity(name, barcode, quantity_unit, merchant_key)
+    product = db.execute("SELECT id,category FROM products WHERE name_key=?", (key,)).fetchone()
+    category = category or (product["category"] if product else categorize(name))
+    if product:
+        product_id = product["id"]
+        db.execute("UPDATE products SET category=? WHERE id=?", (category, product_id))
+    elif legacy_id is not None and db.execute(
+        "UPDATE products SET name=?,name_key=?,category=? WHERE id=? AND name_key=?",
+        (name, key, category, legacy_id, f"legacy:{legacy_id}"),
+    ).rowcount:
+        product_id = legacy_id
+    else:
+        product_id = db.execute("INSERT INTO products(name,name_key,category) VALUES(?,?,?)",
+                                (name, key, category)).lastrowid
+    return product_id, category
 
 
 SCHEMA = """
@@ -125,13 +194,41 @@ CREATE TABLE IF NOT EXISTS save_requests (
     fingerprint TEXT NOT NULL,
     receipt_id INTEGER NOT NULL REFERENCES receipts(id)
 );
+CREATE TABLE IF NOT EXISTS receipt_sequence (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+    last_id INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS preferences (
     name TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS budgets (
+    month TEXT NOT NULL,
+    category TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK(amount > 0),
+    PRIMARY KEY(month, category)
+);
+CREATE TABLE IF NOT EXISTS receipt_imports (
+    receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id) ON DELETE CASCADE,
+    fingerprint TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS price_alerts (
+    id INTEGER PRIMARY KEY,
+    receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+    previous_receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity_unit TEXT NOT NULL,
+    previous_rate INTEGER NOT NULL,
+    current_rate INTEGER NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS receipts_date ON receipts(purchased_on);
 CREATE INDEX IF NOT EXISTS items_receipt ON items(receipt_id);
 CREATE INDEX IF NOT EXISTS items_product ON items(product_id);
+CREATE INDEX IF NOT EXISTS save_requests_receipt ON save_requests(receipt_id);
+CREATE INDEX IF NOT EXISTS receipt_imports_fingerprint ON receipt_imports(fingerprint);
+CREATE INDEX IF NOT EXISTS price_alerts_receipt ON price_alerts(receipt_id);
+CREATE INDEX IF NOT EXISTS price_alerts_previous ON price_alerts(previous_receipt_id);
 """
 
 
@@ -153,10 +250,32 @@ def initialize(path):
         db.execute("PRAGMA journal_mode = WAL")
         db.executescript(SCHEMA)
         db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            """INSERT INTO receipt_sequence(singleton,last_id)
+            VALUES(1, (SELECT COALESCE(MAX(id), 0) FROM receipts))
+            ON CONFLICT(singleton) DO UPDATE SET last_id=MAX(receipt_sequence.last_id,excluded.last_id)"""
+        )
         columns = {column["name"] for column in db.execute("PRAGMA table_info(items)")}
         for name, kind in (("quantity_unit", "TEXT"), ("unit_price", "INTEGER"), ("barcode", "TEXT")):
             if name not in columns:
                 db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
+        if db.execute("PRAGMA user_version").fetchone()[0] < 1:
+            migrate_products(db)
+            db.execute("PRAGMA user_version = 1")
+
+
+def migrate_products(db):
+    db.execute("UPDATE products SET name_key='legacy:' || id")
+    rows = db.execute(
+        """SELECT i.id,i.product_id,i.name,i.category,i.quantity_unit,i.barcode,r.merchant_key
+        FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id ORDER BY i.id"""
+    ).fetchall()
+    for row in rows:
+        product_id, _ = resolve_product(db, row["name"], row["category"], row["quantity_unit"],
+                                        row["barcode"], row["merchant_key"], row["product_id"])
+        if product_id != row["product_id"]:
+            db.execute("UPDATE items SET product_id=? WHERE id=?", (product_id, row["id"]))
+    db.execute("DELETE FROM products WHERE name_key='legacy:' || id")
 
 
 def preferences(path, changes=None):
@@ -236,13 +355,124 @@ def _receipt_metadata(raw):
     return metadata
 
 
+def _import_matches(db, fingerprint, merchant_key, purchased_on, total, discount, metadata, items):
+    matches = {row["id"]: dict(row) for row in db.execute(
+        """SELECT r.id,r.merchant,r.purchased_on,r.total FROM receipts AS r
+        JOIN receipt_imports AS imported ON imported.receipt_id=r.id WHERE imported.fingerprint=?""", (fingerprint,),
+    )}
+    def basket(lines, use_barcode):
+        return Counter(
+            ((global_barcode(barcode) if use_barcode else None) or product_name_key(name),
+             unit == "kg", Decimal(quantity), amount, item_discount)
+            for name, quantity, amount, item_discount, unit, barcode in lines
+        )
+
+    imported = [(name, quantity, amount, item_discount, unit, barcode)
+                for name, _, quantity, amount, item_discount, unit, _, barcode in items]
+    imported_baskets = [basket(imported, use_barcode) for use_barcode in (False, True)]
+    for candidate in db.execute(
+        """SELECT r.id,r.merchant,r.purchased_on,r.total,r.discount,m.data FROM receipts AS r
+        LEFT JOIN receipt_metadata AS m ON m.receipt_id=r.id WHERE r.purchased_on=? AND r.merchant_key=?""",
+        (purchased_on, merchant_key),
+    ):
+        if candidate["id"] in matches:
+            continue
+        old = json.loads(candidate["data"]) if candidate["data"] else {}
+        if all(data.get("store_address") for data in (metadata, old)) and (
+            normalize(metadata["store_address"]) != normalize(old["store_address"])
+        ):
+            continue
+        numbers = [(normalize(metadata[key]), normalize(old[key])) for key in ("receipt_number", "tax_invoice_number")
+                   if metadata.get(key) and old.get(key)]
+        if any(left != right for left, right in numbers):
+            continue
+        if not any(left and left == right for left, right in numbers):
+            if (candidate["total"], candidate["discount"]) != (total, discount):
+                continue
+            lines = db.execute("SELECT name,quantity,amount,discount,quantity_unit,barcode FROM items WHERE receipt_id=?",
+                               (candidate["id"],)).fetchall()
+            if not any(expected == basket(lines, use_barcode)
+                       for use_barcode, expected in enumerate(imported_baskets)):
+                continue
+        matches[candidate["id"]] = {key: candidate[key] for key in ("id", "merchant", "purchased_on", "total")}
+    return [matches[key] for key in sorted(matches, reverse=True)]
+
+
+def _alert_settings(db):
+    row = db.execute("SELECT value FROM preferences WHERE name='price_alerts'").fetchone()
+    return json.loads(row["value"]) if row else ALERT_DEFAULTS.copy()
+
+
+def alert_settings(path, settings):
+    if not isinstance(settings, dict) or settings.keys() != ALERT_DEFAULTS.keys() or any(
+        type(settings[key]) is not bool for key in ("increases", "decreases")
+    ) or any(type(settings[key]) is not int or not low <= settings[key] <= high
+             for key, low, high in (("threshold", 1, 100), ("min_purchases", 2, 30))):
+        raise ValidationError("invalid_alert_settings")
+    preferences(path, {"price_alerts": json.dumps(settings)})
+    return settings
+
+
+def price_alerts(path):
+    with connect(path) as db:
+        db.execute("BEGIN")
+        rows = db.execute(
+            """SELECT a.*,p.name,r.merchant,r.purchased_on,previous.purchased_on AS previous_date
+            FROM price_alerts AS a JOIN products AS p ON p.id=a.product_id
+            JOIN receipts AS r ON r.id=a.receipt_id JOIN receipts AS previous ON previous.id=a.previous_receipt_id
+            ORDER BY a.is_read,a.id DESC LIMIT 50"""
+        ).fetchall()
+        unread = db.execute("SELECT COUNT(*) FROM price_alerts WHERE is_read=0").fetchone()[0]
+        return {"settings": _alert_settings(db), "alerts": [dict(row) for row in rows], "unread": unread}
+
+
+def mark_price_alerts_read(path):
+    with connect(path) as db:
+        db.execute("UPDATE price_alerts SET is_read=1 WHERE is_read=0")
+
+
+def _record_price_alerts(db, receipt_id, merchant_key, purchased_on):
+    settings = _alert_settings(db)
+    if not (settings["increases"] or settings["decreases"]):
+        return
+    start = date.fromordinal(max(1, date.fromisoformat(purchased_on).toordinal() - 89)).isoformat()
+    for product_id, unit in db.execute(
+        "SELECT DISTINCT product_id,quantity_unit FROM items WHERE receipt_id=? AND quantity_unit IS NOT NULL",
+        (receipt_id,),
+    ):
+        recent = db.execute(
+            """SELECT r.id,CAST(ROUND(SUM(i.amount-i.discount)/SUM(CAST(i.quantity AS REAL))) AS INTEGER) AS rate
+            FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
+            WHERE i.product_id=? AND i.quantity_unit=? AND r.merchant_key=? AND r.purchased_on>=?
+            GROUP BY r.id ORDER BY r.purchased_on DESC,r.id DESC LIMIT ?""",
+            (product_id, unit, merchant_key, start, settings["min_purchases"]),
+        ).fetchall()
+        if len(recent) < settings["min_purchases"] or recent[0]["id"] != receipt_id:
+            continue
+        current, previous = recent[0]["rate"], recent[1]["rate"]
+        if not previous or current == previous or abs(current - previous) * 100 < previous * settings["threshold"]:
+            continue
+        if settings["increases" if current > previous else "decreases"]:
+            db.execute(
+                """INSERT INTO price_alerts(receipt_id,previous_receipt_id,product_id,quantity_unit,previous_rate,current_rate)
+                VALUES(?,?,?,?,?,?)""", (receipt_id, recent[1]["id"], product_id, unit, previous, current),
+            )
+
+
 def save(path, draft):
     if not isinstance(draft, dict):
         raise ValidationError("invalid_receipt")
     request_id = draft.get("requestId")
     if request_id is not None and (not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)):
         raise ValidationError("invalid_receipt")
+    imported = draft.get("importFingerprint")
+    confirmed = draft.get("confirmedImportMatches", [])
+    if imported is not None and (not isinstance(imported, str) or not re.fullmatch(r"[a-f0-9]{64}", imported)):
+        raise ValidationError("invalid_import")
+    if not isinstance(confirmed, list) or any(type(candidate) is not int or candidate <= 0 for candidate in confirmed):
+        raise ValidationError("invalid_import")
     merchant = _name(draft.get("merchant"), "invalid_merchant")
+    merchant_key = normalize(merchant)
     try:
         purchased_on = date.fromisoformat(draft.get("date")).isoformat()
     except (ValueError, TypeError) as exc:
@@ -286,6 +516,7 @@ def save(path, draft):
     adjustment = total - (subtotal - discount)
 
     with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
         if request_id:
             # Receipts submitted by older clients keep their original retry fingerprint.
             fingerprint_items = [item[:-1] if item[-1] is None else item for item in items]
@@ -293,30 +524,31 @@ def save(path, draft):
             fingerprint_data = [merchant, purchased_on, total, discount, fingerprint_items]
             if metadata:
                 fingerprint_data.append(metadata)
+            if imported:
+                fingerprint_data.append(imported)
             fingerprint = hashlib.sha256(json.dumps(fingerprint_data).encode()).hexdigest()
-            db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT fingerprint,receipt_id FROM save_requests WHERE request_id=?",
                                   (request_id,)).fetchone()
             if existing:
                 if existing["fingerprint"] != fingerprint:
                     raise ValidationError("receipt_already_saved")
                 return existing["receipt_id"]
-        receipt = db.execute(
-            "INSERT INTO receipts(merchant,merchant_key,purchased_on,total,discount,adjustment) VALUES(?,?,?,?,?,?)",
-            (merchant, normalize(merchant), purchased_on, total, discount, adjustment),
-        ).lastrowid
+        if imported:
+            matches = _import_matches(db, imported, merchant_key, purchased_on, total, discount, metadata, items)
+            if any(match["id"] not in confirmed for match in matches):
+                raise DuplicateImport(matches)
+        # A stale receipt link must never point to a different receipt after deletion.
+        receipt = db.execute("UPDATE receipt_sequence SET last_id=last_id+1 RETURNING last_id").fetchone()[0]
+        db.execute(
+            "INSERT INTO receipts(id,merchant,merchant_key,purchased_on,total,discount,adjustment) VALUES(?,?,?,?,?,?,?)",
+            (receipt, merchant, merchant_key, purchased_on, total, discount, adjustment),
+        )
         if metadata:
             db.execute("INSERT INTO receipt_metadata(receipt_id,data) VALUES(?,?)", (receipt, json.dumps(metadata)))
+        if imported:
+            db.execute("INSERT INTO receipt_imports(receipt_id,fingerprint) VALUES(?,?)", (receipt, imported))
         for name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode in items:
-            key = normalize(name)
-            product = db.execute("SELECT id,category FROM products WHERE name_key=?", (key,)).fetchone()
-            category = category or (product["category"] if product else categorize(name))
-            if product:
-                product_id = product["id"]
-                db.execute("UPDATE products SET category=? WHERE id=?", (category, product_id))
-            else:
-                product_id = db.execute("INSERT INTO products(name,name_key,category) VALUES(?,?,?)",
-                                        (name, key, category)).lastrowid
+            product_id, category = resolve_product(db, name, category, quantity_unit, barcode, merchant_key)
             db.execute(
                 """INSERT INTO items(receipt_id,product_id,name,category,quantity,amount,discount,quantity_unit,unit_price,barcode)
                 VALUES(?,?,?,?,?,?,?,?,?,?)""",
@@ -325,11 +557,41 @@ def save(path, draft):
         if request_id:
             db.execute("INSERT INTO save_requests(request_id,fingerprint,receipt_id) VALUES(?,?,?)",
                        (request_id, fingerprint, receipt))
+        _record_price_alerts(db, receipt, merchant_key, purchased_on)
     return receipt
+
+
+def delete_receipt(path, receipt_id):
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        products = db.execute("SELECT DISTINCT product_id FROM items WHERE receipt_id=?", (receipt_id,)).fetchall()
+        db.execute("DELETE FROM items WHERE receipt_id=?", (receipt_id,))
+        db.execute("DELETE FROM receipt_metadata WHERE receipt_id=?", (receipt_id,))
+        db.execute("DELETE FROM save_requests WHERE receipt_id=?", (receipt_id,))
+        db.execute("DELETE FROM receipts WHERE id=?", (receipt_id,))
+        for product in products:
+            product_id = product["product_id"]
+            first = db.execute("SELECT name FROM items WHERE product_id=? ORDER BY id LIMIT 1", (product_id,)).fetchone()
+            if first is None:
+                db.execute("DELETE FROM products WHERE id=?", (product_id,))
+            else:
+                latest = db.execute("SELECT category FROM items WHERE product_id=? ORDER BY id DESC LIMIT 1",
+                                    (product_id,)).fetchone()
+                db.execute("UPDATE products SET name=?,category=? WHERE id=?",
+                           (first["name"], latest["category"], product_id))
+
+
+def delete_all_data(path):
+    with connect(path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        # Keep the receipt ID counter so links opened before the reset cannot target new receipts.
+        for table in ("items", "receipt_metadata", "save_requests", "receipts", "products", "budgets", "preferences"):
+            db.execute(f"DELETE FROM {table}")
 
 
 def detail(path, receipt_id):
     with connect(path) as db:
+        db.execute("BEGIN")
         receipt = db.execute("SELECT * FROM receipts WHERE id=?", (receipt_id,)).fetchone()
         if receipt is None:
             return None
@@ -341,47 +603,126 @@ def detail(path, receipt_id):
 
 def journal(path, month):
     with connect(path) as db:
-        receipts = [dict(row) for row in db.execute(
-            """SELECT r.*, COUNT(i.id) AS item_count FROM receipts AS r
-            LEFT JOIN items AS i ON i.receipt_id=r.id WHERE r.purchased_on LIKE ?
-            GROUP BY r.id ORDER BY r.purchased_on DESC,r.id DESC""", (month + "%",),
-        )]
-        categories = [dict(row) for row in db.execute(
-            """SELECT i.category, SUM(i.amount-i.discount) AS total
-            FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
-            WHERE r.purchased_on LIKE ? GROUP BY i.category ORDER BY total DESC, i.category""", (month + "%",),
-        )]
-        stores = {}
-        for receipt in receipts:
-            entry = stores.setdefault(receipt["merchant_key"], {"merchant": receipt["merchant"], "total": 0, "count": 0})
-            entry["total"] += receipt["total"]
-            entry["count"] += 1
-        for category, cents in (("discount", -sum(row["discount"] for row in receipts)),
-                                ("adjustment", sum(row["adjustment"] for row in receipts))):
-            if cents:
-                categories.append({"category": category, "total": cents})
-        return {"receipts": receipts, "categories": categories,
-                "stores": sorted(stores.values(), key=lambda row: -row["total"]),
-                "total": sum(row["total"] for row in receipts)}
+        db.execute("BEGIN")
+        return _journal(db, month)
 
 
-def products(path, query):
+def _receipt_rows(db, month=None, recent=False):
+    month_filter = "WHERE r.purchased_on BETWEEN ? AND ?" if month is not None else ""
+    order = "ORDER BY r.id DESC LIMIT 5" if recent else "ORDER BY r.purchased_on DESC,r.id DESC"
+    dates = (month + "-01", month + "-31") if month is not None else ()
+    return [dict(row) for row in db.execute(
+        f"""SELECT r.*, (SELECT COUNT(*) FROM items AS i WHERE i.receipt_id=r.id) AS item_count
+        FROM receipts AS r {month_filter} {order}""", dates,
+    )]
+
+
+def receipts(path, month=None):
     with connect(path) as db:
+        return _receipt_rows(db, month)
+
+
+def _journal(db, month):
+    receipts = _receipt_rows(db, month)
+    categories = [dict(row) for row in db.execute(
+        """SELECT i.category, SUM(i.amount-i.discount) AS total
+        FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
+        WHERE r.purchased_on LIKE ? GROUP BY i.category ORDER BY total DESC, i.category""", (month + "%",),
+    )]
+    stores = {}
+    for receipt in receipts:
+        entry = stores.setdefault(receipt["merchant_key"], {"merchant": receipt["merchant"], "total": 0, "count": 0})
+        entry["total"] += receipt["total"]
+        entry["count"] += 1
+    for category, cents in (("discount", -sum(row["discount"] for row in receipts)),
+                            ("adjustment", sum(row["adjustment"] for row in receipts))):
+        if cents:
+            categories.append({"category": category, "total": cents})
+    return {"receipts": receipts, "categories": categories,
+            "stores": sorted(stores.values(), key=lambda row: -row["total"]),
+            "total": sum(row["total"] for row in receipts)}
+
+
+def products(path, query, comparable=False):
+    query = query.strip()
+    code = global_barcode(query)
+    with connect(path) as db:
+        db.create_function("product_name_key", 1, product_name_key, deterministic=True)
+        db.create_function("normalize", 1, normalize, deterministic=True)
         return [dict(row) for row in db.execute(
-            """SELECT p.id, p.name, p.category, COUNT(i.id) AS purchases
-            FROM products AS p JOIN items AS i ON i.product_id=p.id
-            WHERE instr(p.name_key, ?) > 0 GROUP BY p.id ORDER BY p.name_key LIMIT 100""", (normalize(query),),
+            """SELECT p.id,p.name,p.category,COUNT(i.id) AS purchases,MIN(i.barcode) AS barcode,
+                CASE WHEN p.name_key LIKE 'local:%' THEN MIN(r.merchant) END AS merchant
+            FROM products AS p JOIN items AS i ON i.product_id=p.id JOIN receipts AS r ON r.id=i.receipt_id
+            WHERE NOT ? OR EXISTS (
+                SELECT 1 FROM items AS priced JOIN receipts AS sale ON sale.id=priced.receipt_id
+                WHERE priced.product_id=p.id AND priced.quantity_unit IS NOT NULL
+                GROUP BY priced.quantity_unit HAVING COUNT(DISTINCT sale.merchant_key)>1
+            )
+            GROUP BY p.id
+            HAVING ? = '' OR MAX(instr(normalize(i.name), ?)) > 0
+                OR MAX(instr(product_name_key(i.name), ?)) > 0 OR MAX(instr(upper(i.barcode), ?)) > 0
+                OR p.name_key=?
+            ORDER BY p.name COLLATE NOCASE,p.id LIMIT 100""",
+            (comparable, query, normalize(query) or query, product_name_key(query) or query, query.upper(), f"gtin:{code}"),
         )]
 
 
-def prices(path, product_id):
+def prices(path, product_id, summary=False):
     with connect(path) as db:
         rows = db.execute(
-            """SELECT r.purchased_on, r.merchant, i.quantity, i.quantity_unit, i.unit_price, i.amount, i.discount
-            FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
-            WHERE i.product_id=? ORDER BY r.purchased_on DESC, i.id DESC LIMIT 100""", (product_id,),
+            """WITH lines AS (
+                SELECT r.purchased_on,r.merchant,r.merchant_key,i.receipt_id,i.id,i.quantity,i.quantity_unit,
+                    i.unit_price,i.amount,i.discount,
+                    CAST(ROUND((i.amount-i.discount) / CAST(i.quantity AS REAL)) AS INTEGER) AS effective_rate
+                FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id WHERE i.product_id=?
+            ), purchase_rates AS (
+                SELECT receipt_id,purchased_on,merchant,merchant_key,quantity_unit,
+                    CAST(ROUND(SUM(amount-discount) / SUM(CAST(quantity AS REAL))) AS INTEGER) AS purchase_rate
+                FROM lines GROUP BY receipt_id,quantity_unit
+            ), ranked AS (
+                SELECT *, ROW_NUMBER() OVER recent AS store_rank,
+                    LEAD(purchase_rate) OVER recent AS previous_rate
+                FROM purchase_rates WINDOW recent AS (
+                    PARTITION BY merchant_key,quantity_unit ORDER BY purchased_on DESC,receipt_id DESC
+                )
+            )
+            SELECT lines.purchased_on,lines.merchant,lines.merchant_key,lines.quantity,lines.quantity_unit,lines.unit_price,
+                lines.amount,lines.discount,lines.effective_rate,ranked.store_rank,ranked.purchase_rate,
+                lines.effective_rate-ranked.previous_rate AS rate_change,lines.receipt_id
+            FROM lines JOIN ranked ON lines.receipt_id=ranked.receipt_id AND lines.quantity_unit IS ranked.quantity_unit
+            ORDER BY lines.purchased_on DESC,lines.id DESC""", (product_id,),
         )
-        return [dict(row) for row in rows]
+        history = []
+        latest = []
+        lows = {}
+        shown = set()
+        for row in rows:
+            if len(history) < 100:
+                history.append({key: row[key] for key in (
+                    "purchased_on", "merchant", "quantity", "quantity_unit", "unit_price",
+                    "amount", "discount", "effective_rate", "rate_change",
+                )})
+            elif not summary:
+                break
+            purchase = (row["receipt_id"], row["quantity_unit"])
+            if summary and row["store_rank"] == 1 and purchase not in shown:
+                shown.add(purchase)
+                latest.append(row)
+            if summary and row["quantity_unit"] is not None:
+                key = (row["merchant_key"], row["quantity_unit"])
+                if key not in lows or row["purchase_rate"] < lows[key]["purchase_rate"]:
+                    lows[key] = row
+        if summary:
+            stores = []
+            for row in latest:
+                store = {"merchant": row["merchant"], "purchased_on": row["purchased_on"],
+                         "quantity_unit": row["quantity_unit"], "effective_rate": row["purchase_rate"]}
+                if row["quantity_unit"] is not None:
+                    low = lows[(row["merchant_key"], row["quantity_unit"])]
+                    store.update(recorded_low=low["purchase_rate"], recorded_low_date=low["purchased_on"])
+                stores.append(store)
+            return {"history": history, "stores": stores}
+        return history
 
 
 def backup(path, destination):

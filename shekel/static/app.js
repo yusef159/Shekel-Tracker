@@ -1,4 +1,17 @@
 const en = {
+  importFile: "Import PDF or email", pasteEmail: "Paste receipt email", emailBody: "Receipt email text", importEmail: "Import email",
+  importingReceipt: "Reading your digital receipt…", invalid_import: "Choose a PDF or saved email (.eml), or paste the email text.",
+  invalid_pdf_import: "Choose a valid PDF receipt.", invalid_email_import: "Enter receipt email text or choose a saved email with a readable receipt.",
+  import_multiple_attachments: "This email has several receipt attachments. Upload each receipt separately.",
+  duplicate_import: "This import may already be saved.", saveImportAnyway: "Save as a separate receipt",
+  compareProducts: "Compare supermarkets", noComparableProducts: "No products with comparable prices across supermarkets",
+  recordedLow: "Historical low", priceAlerts: "Price alerts", noPriceAlerts: "No price changes match your alert settings yet.",
+  markPriceAlertsRead: "Mark all as read", notifyWhen: "Notify when prices",
+  priceIncreases: "Increase", priceDecreases: "Decrease", priceThreshold: "Minimum change (%)",
+  priceMinPurchases: "Minimum purchases in 90 days", priceAlertSettingsHint: "Alerts appear in the tracker and compare prices for the same product, store, and unit.",
+  saveAlertSettings: "Save alert settings", alertSettingsSaved: "Alert settings saved.",
+  invalid_alert_settings: "Use a percentage from 1 to 100 and a purchase count from 2 to 30.",
+  newPriceAlerts: "New price alerts", showAllPriceAlerts: "Show older alerts",
   overview: "Overview", receipts: "Receipts", products: "Products", navigation: "Navigation",
   settings: "Settings", displaySettings: "Display", languageLabel: "Language", appearance: "Appearance",
   settingsLoadError: "Shared settings could not be loaded.", settingsSaveError: "The setting could not be saved.",
@@ -11,11 +24,12 @@ const en = {
   "gemini-4-hydrogen": "Google’s faster option for everyday receipt photos. Available on Google’s free and paid API tiers.",
   "mistral-ocr-4-1": "Dedicated document OCR with structured extraction and a text fallback.",
   workspace: "Grocery tracker", add: "Add receipt", previous: "Previous month", next: "Next month",
-  month: "Month", currency: "Amounts in Israeli shekels", spending: "Monthly spending",
+  month: "Month", spending: "Monthly spending",
   chooseMonth: "Choose month", months: "Months", year: "Year", currentMonth: "This month",
   previousYear: "Previous year", nextYear: "Next year",
   receiptDetails: "Store and receipt details", receiptSummary: "Totals and payment", taxDetails: "Subtotal and tax",
   savedReceiptDetails: "Store, receipt and payment details",
+  savedReceiptTotal: "Receipt total", itemsSubtotal: "Items subtotal",
   storeAddress: "Store address", storePhone: "Store phone", receiptNumber: "Receipt number",
   taxInvoiceNumber: "Tax invoice number", purchaseTime: "Purchase time", cashier: "Cashier",
   printedSubtotal: "Printed subtotal (₪)", taxTotal: "VAT amount (₪)", discountTotal: "Printed total savings (₪)",
@@ -27,9 +41,10 @@ const en = {
   bank_transfer: "Bank transfer", otherPayment: "Other payment method",
   tracked: "Across saved receipts", logged: "Receipts logged", thisMonth: "Selected month",
   average: "Average receipt", perTrip: "Per grocery trip", categories: "Spending by category",
-  categoriesHint: "How your grocery spending breaks down", stores: "Supermarket spending",
-  storesHint: "Total paid at each supermarket", recent: "Recent receipts", viewAll: "View all",
-  noCategories: "No categories yet", noStores: "No supermarket spending yet", noReceipts: "No receipts this month",
+  stores: "Supermarket spending", recent: "Recent receipts", viewAll: "View all",
+  noCategories: "No categories yet", noStores: "No supermarket spending yet", noReceipts: "No receipts yet",
+  noReceiptsInMonth: "No receipts for this month", allDates: "All dates", receiptDates: "Receipt dates",
+  noReceiptsInMonthHint: "Choose another month or select All dates.",
   firstReceipt: "Add a receipt to see it here.", noReport: "Spending appears after you save a receipt.",
   lineItems: "Line items", addItem: "Add item", date: "Purchase date", store: "Supermarket",
   oneItemLine: "1 line item", itemLines: "{count} line items",
@@ -39,24 +54,52 @@ const en = {
   quantityUnit: "Sold by", pieces: "Pieces", pieceShort: "pcs", kilograms: "Kilograms",
   weight: "Weight (kg)", printedRate: "Base price", pricePerPiece: "Unit",
   pricePerKg: "Per kg", perPiece: "per piece", perKg: "per kg",
-  kgShort: "kg", lineTotal: "Line total", afterLineDiscount: "After line discount",
+  kgShort: "kg", lineTotal: "Line total",
   auto: "Automatic", remove: "Remove item", save: "Save receipt", close: "Close",
   captureTitle: "Scan a receipt", captureNote: "Use a clear photo with the entire receipt in view.",
   take: "Take photo", upload: "Upload photo", manual: "Enter manually",
-  privacy: "The selected provider processes the photo. Shekel Tracker does not save it on the server.",
-  scanPrivacy: "The photo is sent to {provider} for scanning. Shekel Tracker does not save it on the server.",
+  privacy: "The selected provider reads the receipt. Shekel Tracker saves the reviewed data.",
+  scanPrivacy: "{provider} reads the receipt. Shekel Tracker saves the reviewed data.",
   scanning: "Scanning your receipt…", review: "Review receipt",
   viewPhoto: "View full photo", receiptPhoto: "Receipt photo", actualSize: "Actual size", fitPhoto: "Fit to screen",
   scanHint: "Reading the items, prices, and totals. This can take a moment.",
   savingReceipt: "Saving receipt…", savedReceipt: "Receipt saved",
+  cancel: "Cancel", deleteReceipt: "Delete receipt", deletingReceipt: "Deleting receipt…",
+  deleteReceiptHelp: "This permanently removes the receipt and its items from your tracker.",
+  deleteReceiptFailed: "The receipt could not be deleted. Try again.", deletedReceipt: "Receipt deleted",
+  trackerData: "Tracker data", deleteAllData: "Delete all data", deletingAllData: "Deleting all data…",
+  deleteAllDataHelp: "This permanently deletes all saved receipts, products, price history, and budgets from the active tracker. Your language, theme, and scan model will reset to their defaults.",
+  deleteAllDataFailed: "The tracker data could not be deleted. Try again.", deletedAllData: "All tracker data deleted",
   partialScan: "Only part of the receipt could be read. Check the extracted details and fill in anything missing before saving.",
   unverifiedItems: "Some item lines could not be confirmed. Compare the list with the receipt and add any missing items before saving.",
   verificationUnavailable: "The second scan could not finish. Check each item name and line against the receipt before saving.",
-  matched: "Line items and discounts match the receipt total.", waiting: "Enter the receipt total to check the difference.",
+  matched: "Line items and discounts match the receipt total.",
+  waiting: "Enter the receipt total and the item totals to check the difference.",
   difference: "Difference from receipt total", itemSubtotal: "Calculated total",
   noProducts: "No matching products",
   productHint: "Search previously purchased products to see their price history.",
   search: "Search products", history: "Price history", unitPrice: "Per unit", adjustment: "Adjustment", discount: "Discounts",
+  comparison: "Spending comparison", compareWith: "Compare with", change: "Difference",
+  monthlyTrend: "Spending trend", noComparisonData: "No spending recorded for these months.",
+  trendRange: "Spending trend range", trendSixMonths: "6 months", trendOneYear: "1 year",
+  trendTwoYears: "2 years", trendFiveYears: "5 years", trendAllTime: "All time",
+  trendScroll: "Scroll for more months",
+  noSavedReceipts: "No saved receipts", noTrendReceipts: "No receipts were saved in this period.",
+  monthlyTripCount: "{count} trips", monthlyOneTrip: "1 trip", compactAverage: "{amount} per trip",
+  comparisonCategories: "By category", comparisonStores: "By supermarket",
+  budgets: "Monthly budgets", overall: "Overall", setBudgets: "Set budget limits", editBudgets: "Edit budget limits",
+  saveBudgets: "Save limits", savingBudgets: "Saving limits…",
+  noBudgets: "No limits set for this month.", budgetsSaved: "Budget limits saved.",
+  overallLimit: "Overall limit", categoryLimits: "Category limits", addBudgetCategory: "Add a category",
+  chooseBudgetCategory: "Choose a category", removeBudgetCategory: "Remove {category} limit",
+  budgetHelp: "Leave the overall limit blank to clear it.",
+  budgetCategoryHelp: "Category spending includes line discounts. Receipt-wide discounts and adjustments apply to the overall budget.",
+  invalid_budget: "Budget limits must be positive amounts with up to two decimal places.",
+  on_track: "On track", approaching: "Approaching limit", reached: "At limit", exceeded: "Over limit",
+  latestPrices: "Latest prices by supermarket", unknownUnit: "Unspecified unit",
+  lowestPrice: "Lowest latest price", aboveLowest: "above the lowest latest price", previousPrice: "since previous purchase here",
+  priceHint: "Uses prices after line discounts. The latest purchases may be from different dates.",
+  noPrices: "No price history found",
   produce: "Produce", dairy: "Dairy & eggs", bakery: "Bakery", protein: "Meat & fish",
   pantry: "Pantry", drinks: "Drinks", household: "Household", other: "Other",
   frozen: "Frozen foods", snacks: "Snacks & sweets", personal_care: "Personal care & hygiene",
@@ -80,11 +123,25 @@ const en = {
   invalid_payment: "Check the payment entries.",
   invalid_money: "Enter non-negative amounts with up to two decimal places.",
   invalid_items: "Enter between 1 and 300 line items.", invalid_name: "Enter a name for every item.",
+  requiredField: "Required.", requiredItem: "Add at least one item before saving.",
   invalid_quantity: "Enter a positive quantity with up to three decimal places.",
   invalid_quantity_unit: "Choose pieces, kilograms, or unspecified for the item.",
   invalid_discount: "A discount cannot exceed the amount it applies to."
 };
 const he = {
+  importFile: "ייבוא PDF או דוא״ל", pasteEmail: "הדבקת קבלה מדוא״ל", emailBody: "טקסט הקבלה מהדוא״ל", importEmail: "ייבוא דוא״ל",
+  importingReceipt: "הקבלה הדיגיטלית נקראת…", invalid_import: "יש לבחור קובץ PDF או הודעת דוא״ל שמורה (.eml), או להדביק את תוכן ההודעה.",
+  invalid_pdf_import: "יש לבחור קבלה בקובץ PDF תקין.", invalid_email_import: "יש להזין טקסט קבלה או לבחור הודעת דוא״ל שמורה שמכילה קבלה.",
+  import_multiple_attachments: "בהודעה מצורפים כמה מסמכים. יש להעלות כל קבלה בנפרד.",
+  duplicate_import: "ייתכן שהקבלה המיובאת כבר שמורה.", saveImportAnyway: "שמירה כקבלה נפרדת",
+  compareProducts: "השוואת סופרמרקטים", noComparableProducts: "לא נמצאו מוצרים עם מחירים בני השוואה בין סופרמרקטים",
+  recordedLow: "השפל שנרשם", priceAlerts: "התראות מחיר", noPriceAlerts: "עדיין אין שינויי מחיר שמתאימים להגדרות ההתראה.",
+  markPriceAlertsRead: "סימון הכול כנקרא", notifyWhen: "שליחת התראה כשהמחירים",
+  priceIncreases: "עולים", priceDecreases: "יורדים", priceThreshold: "שינוי מזערי (%)",
+  priceMinPurchases: "מינימום קניות ב־90 יום", priceAlertSettingsHint: "ההתראות מופיעות במעקב ומשוות מחירים של אותו מוצר, חנות ויחידת מידה.",
+  saveAlertSettings: "שמירת הגדרות התראה", alertSettingsSaved: "הגדרות ההתראה נשמרו.",
+  invalid_alert_settings: "יש להזין אחוז בין 1 ל־100 ומספר קניות בין 2 ל־30.",
+  newPriceAlerts: "התראות מחיר חדשות", showAllPriceAlerts: "הצגת התראות קודמות",
   overview: "סקירה", receipts: "קבלות", products: "מוצרים", navigation: "ניווט",
   settings: "הגדרות", displaySettings: "תצוגה", languageLabel: "שפה", appearance: "ערכת צבעים",
   settingsLoadError: "לא ניתן היה לטעון את ההגדרות המשותפות.", settingsSaveError: "לא ניתן היה לשמור את ההגדרה.",
@@ -97,11 +154,12 @@ const he = {
   "gemini-4-hydrogen": "האפשרות המהירה של Google לסריקת קבלות רגילות. זמינה בתוכניות API חינמיות ובתשלום.",
   "mistral-ocr-4-1": "מודל ייעודי לקריאת מסמכים עם חילוץ שדות וגיבוי המבוסס על הטקסט שזוהה.",
   workspace: "מעקב קניות", add: "הוספת קבלה", previous: "חודש קודם", next: "חודש הבא",
-  month: "חודש", currency: "הסכומים בשקלים חדשים", spending: "הוצאות חודשיות",
+  month: "חודש", spending: "הוצאות חודשיות",
   chooseMonth: "בחירת חודש", months: "חודשים", year: "שנה", currentMonth: "החודש הנוכחי",
   previousYear: "שנה קודמת", nextYear: "שנה הבאה",
   receiptDetails: "פרטי החנות והקבלה", receiptSummary: "סכומים ותשלום", taxDetails: "סכום ביניים ומע״מ",
   savedReceiptDetails: "פרטי החנות, הקבלה והתשלום",
+  savedReceiptTotal: "סך הקבלה", itemsSubtotal: "סך הפריטים",
   storeAddress: "כתובת החנות", storePhone: "טלפון החנות", receiptNumber: "מספר קבלה",
   taxInvoiceNumber: "מספר חשבונית מס", purchaseTime: "שעת קנייה", cashier: "שם הקופאי/ת",
   printedSubtotal: "סכום ביניים מודפס (₪)", taxTotal: "סכום מע״מ (₪)", discountTotal: "סך ההנחות המודפס (₪)",
@@ -113,9 +171,10 @@ const he = {
   bank_transfer: "העברה בנקאית", otherPayment: "אמצעי תשלום אחר",
   tracked: "לפי הקבלות שנשמרו", logged: "קבלות שנשמרו", thisMonth: "החודש שנבחר",
   average: "ממוצע לקבלה", perTrip: "לכל קנייה", categories: "הוצאות לפי קטגוריה",
-  categoriesHint: "חלוקת הוצאות הקנייה", stores: "הוצאות לפי סופרמרקט",
-  storesHint: "סך התשלומים בכל סופרמרקט", recent: "קבלות אחרונות", viewAll: "לכל הקבלות",
-  noCategories: "אין קטגוריות עדיין", noStores: "אין עדיין הוצאות בסופרמרקטים", noReceipts: "אין קבלות בחודש זה",
+  stores: "הוצאות לפי סופרמרקט", recent: "קבלות אחרונות", viewAll: "לכל הקבלות",
+  noCategories: "אין קטגוריות עדיין", noStores: "אין עדיין הוצאות בסופרמרקטים", noReceipts: "אין קבלות עדיין",
+  noReceiptsInMonth: "אין קבלות בחודש שנבחר", allDates: "כל התאריכים", receiptDates: "תאריכי קבלות",
+  noReceiptsInMonthHint: "אפשר לבחור חודש אחר או להציג את כל התאריכים.",
   firstReceipt: "אפשר להוסיף קבלה והיא תופיע כאן.", noReport: "ההוצאות יופיעו לאחר שמירת קבלה.",
   lineItems: "פריטים", addItem: "הוספת פריט", date: "תאריך קנייה", store: "סופרמרקט",
   oneItemLine: "שורת פריט אחת", itemLines: "{count}  פריטים",
@@ -125,24 +184,52 @@ const he = {
   quantityUnit: "אופן מכירה", pieces: "יחידות", pieceShort: "יח'", kilograms: "קילוגרמים",
   weight: "משקל (ק״ג)", printedRate: "מחיר בסיס", pricePerPiece: "יחידה",
   pricePerKg: "ק״ג", perPiece: "ליחידה", perKg: "לק״ג",
-  kgShort: "ק״ג", lineTotal: "סה״כ שורה", afterLineDiscount: "אחרי הנחת פריט",
+  kgShort: "ק״ג", lineTotal: "סה״כ שורה",
   auto: "אוטומטית", remove: "הסרת פריט", save: "שמירת קבלה", close: "סגירה",
   captureTitle: "סריקת קבלה", captureNote: "כדאי לצלם תמונה חדה שבה רואים את כל הקבלה.",
   take: "צילום תמונה", upload: "העלאת תמונה", manual: "הזנה ידנית",
-  privacy: "התמונה מעובדת אצל הספק שנבחר. Shekel Tracker אינה שומרת אותה בשרת.",
-  scanPrivacy: "התמונה נשלחת לסריקה אל {provider}. Shekel Tracker אינה שומרת אותה בשרת.",
+  privacy: "הספק שנבחר קורא את הקבלה. Shekel Tracker שומרת את הנתונים לאחר הבדיקה.",
+  scanPrivacy: "הקבלה נשלחת אל {provider}. Shekel Tracker שומרת את הנתונים לאחר הבדיקה.",
   scanning: "הקבלה נסרקת…", review: "בדיקת קבלה",
   viewPhoto: "צפייה בתמונה המלאה", receiptPhoto: "תמונת הקבלה", actualSize: "גודל מקורי", fitPhoto: "התאמה למסך",
   scanHint: "השירות קורא את הפריטים, המחירים והסכומים. זה עשוי לקחת רגע.",
   savingReceipt: "הקבלה נשמרת…", savedReceipt: "הקבלה נשמרה",
+  cancel: "ביטול", deleteReceipt: "מחיקת קבלה", deletingReceipt: "הקבלה נמחקת…",
+  deleteReceiptHelp: "פעולה זו תמחק לצמיתות את הקבלה ואת הפריטים שלה מהמעקב.",
+  deleteReceiptFailed: "לא ניתן היה למחוק את הקבלה. כדאי לנסות שוב.", deletedReceipt: "הקבלה נמחקה",
+  trackerData: "נתוני המעקב", deleteAllData: "מחיקת כל הנתונים", deletingAllData: "כל הנתונים נמחקים…",
+  deleteAllDataHelp: "פעולה זו תמחק לצמיתות את כל הקבלות, המוצרים, היסטוריית המחירים והתקציבים מהמעקב הפעיל. השפה, ערכת הצבעים ומודל הסריקה יחזרו לברירות המחדל.",
+  deleteAllDataFailed: "לא ניתן היה למחוק את נתוני המעקב. כדאי לנסות שוב.", deletedAllData: "כל נתוני המעקב נמחקו",
   partialScan: "רק חלק מהקבלה נקרא. יש לבדוק את הפרטים שנקלטו ולהשלים את החסר לפני השמירה.",
   unverifiedItems: "לא ניתן היה לאמת חלק משורות הפריטים. יש להשוות לקבלה ולהשלים את הפריטים החסרים לפני השמירה.",
   verificationUnavailable: "הסריקה הנוספת לא הושלמה. יש להשוות את שמות הפריטים ואת השורות לקבלה לפני השמירה.",
-  matched: "סכום הפריטים לאחר ההנחות תואם לסך הקבלה.", waiting: "יש להזין את סך הקבלה כדי לבדוק את ההפרש.",
+  matched: "סכום הפריטים לאחר ההנחות תואם לסך הקבלה.",
+  waiting: "יש להזין את סך הקבלה ואת סכומי הפריטים כדי לבדוק את ההפרש.",
   difference: "הפרש מסך הקבלה", itemSubtotal: "סכום מחושב",
   noProducts: "לא נמצאו מוצרים מתאימים",
   productHint: "חיפוש במוצרים שנרכשו להצגת היסטוריית מחירים.",
   search: "חיפוש מוצרים", history: "היסטוריית מחירים", unitPrice: "ליחידה", adjustment: "התאמה", discount: "הנחות",
+  comparison: "השוואת הוצאות", compareWith: "השוואה מול", change: "הפרש",
+  monthlyTrend: "מגמת הוצאות", noComparisonData: "לא נרשמו הוצאות בחודשים האלה.",
+  trendRange: "טווח מגמת ההוצאות", trendSixMonths: "6 חודשים", trendOneYear: "שנה",
+  trendTwoYears: "שנתיים", trendFiveYears: "5 שנים", trendAllTime: "כל התקופה",
+  trendScroll: "גללו כדי לראות חודשים נוספים",
+  noSavedReceipts: "אין קבלות שמורות", noTrendReceipts: "לא נשמרו קבלות בתקופה הזו.",
+  monthlyTripCount: "{count} קניות", monthlyOneTrip: "קנייה אחת", compactAverage: "{amount} לקנייה",
+  comparisonCategories: "לפי קטגוריה", comparisonStores: "לפי סופרמרקט",
+  budgets: "תקציבים חודשיים", overall: "כללי", setBudgets: "הגדרת מסגרות תקציב", editBudgets: "עריכת מסגרות תקציב",
+  saveBudgets: "שמירת מסגרות", savingBudgets: "המסגרות נשמרות…",
+  noBudgets: "טרם הוגדרו מסגרות לחודש זה.", budgetsSaved: "מסגרות התקציב נשמרו.",
+  overallLimit: "מסגרת כללית", categoryLimits: "מסגרות לפי קטגוריה", addBudgetCategory: "הוספת קטגוריה",
+  chooseBudgetCategory: "בחירת קטגוריה", removeBudgetCategory: "הסרת מסגרת עבור {category}",
+  budgetHelp: "כדי להסיר את המסגרת הכללית, יש להשאיר את הסכום ריק.",
+  budgetCategoryHelp: "הוצאות לפי קטגוריה כוללות הנחות לפריט. הנחות והתאמות לכל הקבלה חלות על התקציב הכללי.",
+  invalid_budget: "יש להזין סכום חיובי עם עד שתי ספרות אחרי הנקודה.",
+  on_track: "בתוך התקציב", approaching: "מתקרב למסגרת", reached: "הגעה למסגרת", exceeded: "חריגה מהמסגרת",
+  latestPrices: "המחירים האחרונים בסופרמרקטים", unknownUnit: "יחידת מידה לא צוינה",
+  lowestPrice: "הנמוך מבין המחירים האחרונים", aboveLowest: "מעל המחיר האחרון הנמוך ביותר", previousPrice: "מאז הקנייה הקודמת כאן",
+  priceHint: "המחירים כוללים הנחות לפריט. ייתכן שהקניות האחרונות בוצעו בתאריכים שונים.",
+  noPrices: "לא נמצאה היסטוריית מחירים",
   produce: "פירות וירקות", dairy: "חלב וביצים", bakery: "לחמים ומאפים", protein: "בשר ודגים",
   pantry: "מזווה", drinks: "משקאות", household: "מוצרי בית", other: "אחר",
   frozen: "קפואים", snacks: "חטיפים ומתוקים", personal_care: "פארם והיגיינה",
@@ -166,6 +253,7 @@ const he = {
   invalid_payment: "יש לבדוק את פרטי התשלומים.",
   invalid_money: "יש להזין סכומים חיוביים או אפס ועד שתי ספרות אחרי הנקודה.",
   invalid_items: "יש להזין בין פריט אחד ל־300 פריטים.", invalid_name: "יש להזין שם לכל פריט.",
+  requiredField: "שדה חובה.", requiredItem: "יש להוסיף לפחות פריט אחד לפני השמירה.",
   invalid_quantity: "יש להזין כמות חיובית ועד שלוש ספרות אחרי הנקודה.",
   invalid_quantity_unit: "יש לבחור יחידות, קילוגרמים או לא צוין.",
   invalid_discount: "ההנחה לא יכולה לעלות על הסכום שעליו היא חלה."
@@ -173,16 +261,20 @@ const he = {
 
 const $ = (id) => document.getElementById(id);
 const editor = $("editor");
+const deleteDialog = $("delete-dialog");
 const photoViewer = $("photo-viewer");
 const monthPicker = $("month-picker");
+const budgetDialog = $("budget-dialog");
 const categoryKeys = [
   "produce", "dairy", "bakery", "protein", "pantry", "drinks", "frozen", "snacks",
   "personal_care", "cleaning", "disposables", "deli", "baby_pets", "household", "other"
 ];
-const colors = [
-  "#52765b", "#a8b687", "#d0a166", "#7e96a1", "#b58783", "#6a846f", "#b7a68e", "#818277",
-  "#846dab", "#d98758", "#5a9c9b", "#c58caf", "#c2ad53", "#686f9e", "#a7624c", "#88934f"
-];
+const categoryColors = {
+  produce: "#199d81", dairy: "#5e73dd", bakery: "#c97928", protein: "#d64d6b",
+  pantry: "#9f5dcc", drinks: "#228db6", frozen: "#5eace2", snacks: "#d652aa",
+  personal_care: "#b15b99", cleaning: "#6561bb", disposables: "#b08936", deli: "#e17053",
+  baby_pets: "#3e65a3", household: "#828729", other: "#827292", adjustment: "#a180b4", discount: "#827292",
+};
 const paymentMethods = ["cash", "credit_card", "debit_card", "card", "mobile_payment",
   "gift_card", "voucher", "check", "bank_transfer", "other"];
 const metadataLabels = {
@@ -209,23 +301,49 @@ let scanModel;
 let scanModels = [];
 let scanModelsStatus = "modelLoading";
 let month = localDate().slice(0, 7);
+let receiptMonth = null;
+let comparisonMonth;
 let pickerYear;
+let monthPickerTrigger;
 let viewCounter = 0;
 let scanRequest;
 let photoURL;
 let searchRequest;
 let saving = false;
+let deletion;
 let receiptNoticeTimer;
 let requestId;
+let importFingerprint;
+let importConfirmation;
+let comparableProducts = false;
 let nextUnitGroup = 0;
+let nextFieldError = 0;
+let reviewSaveAttempted = false;
 let reviewNotice;
 let moneyFormat;
-let dayFormat;
+let signedMoneyFormat;
 let monthFormat;
 let monthNameFormat;
+let chartMonthFormat;
+let chartMoneyFormat;
+let shortMonthFormat;
 let countFormat;
+let trendObserver;
 const draftKey = "shekel-receipt-draft";
 const previewKey = "shekel-receipt-preview";
+const dashboardPanelsKey = "shekel-dashboard-panels";
+const trendRanges = {"6m": "trendSixMonths", "1y": "trendOneYear", "2y": "trendTwoYears", "5y": "trendFiveYears", all: "trendAllTime"};
+const panelState = {comparisonDetail: null, savedReceiptDetails: false, trendRange: "6m"};
+try {
+  const saved = JSON.parse(localStorage.getItem(dashboardPanelsKey));
+  panelState.comparisonDetail = saved?.comparisonDetail ?? null;
+  panelState.savedReceiptDetails = saved?.savedReceiptDetails === true;
+  if (Object.hasOwn(trendRanges, saved?.trendRange)) panelState.trendRange = saved.trendRange;
+} catch {}
+
+function rememberPanelState() {
+  try { localStorage.setItem(dashboardPanelsKey, JSON.stringify(panelState)); } catch {}
+}
 
 function applyTheme() {
   document.documentElement.dataset.theme = themePreference;
@@ -240,9 +358,13 @@ function applyLanguage() {
   document.documentElement.dir = language === "he" ? "rtl" : "ltr";
   $("language").querySelector(`input[value="${language}"]`).checked = true;
   moneyFormat = new Intl.NumberFormat(locale, {style: "currency", currency: "ILS"});
-  dayFormat = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeZone: "UTC"});
+  signedMoneyFormat = new Intl.NumberFormat(locale, {style: "currency", currency: "ILS", signDisplay: "exceptZero"});
   monthFormat = new Intl.DateTimeFormat(locale, {year: "numeric", month: "long", timeZone: "UTC"});
   monthNameFormat = new Intl.DateTimeFormat(locale, {month: "long", timeZone: "UTC"});
+  chartMonthFormat = new Intl.DateTimeFormat(locale, {month: "short", timeZone: "UTC"});
+  chartMoneyFormat = new Intl.NumberFormat(locale, {style: "currency", currency: "ILS", notation: "compact",
+    minimumFractionDigits: 0, maximumFractionDigits: 1});
+  shortMonthFormat = new Intl.DateTimeFormat(locale, {year: "numeric", month: "short", timeZone: "UTC"});
   countFormat = new Intl.NumberFormat(locale, {maximumFractionDigits: 3});
   document.querySelectorAll("[data-t]").forEach((node) => { node.textContent = t(node.dataset.t); });
   document.querySelectorAll("[data-aria]").forEach((node) => node.setAttribute("aria-label", t(node.dataset.aria)));
@@ -251,7 +373,12 @@ function applyLanguage() {
 
 const money = (cents) => `<bdi>${moneyFormat.format(cents / 100)}</bdi>`;
 const cents = (value) => Math.round(Number(value) * 100);
-const showDate = (iso) => dayFormat.format(new Date(`${iso}T00:00:00Z`));
+function showDate(iso) {
+  const [year, month, day] = iso.split("-");
+  return `<time datetime="${escapeHTML(iso)}" dir="ltr">${escapeHTML(`${day}/${month}/${year}`)}</time>`;
+}
+const showMonth = (iso) => monthFormat.format(new Date(`${iso}-01T00:00:00Z`));
+const shortMonth = (iso) => shortMonthFormat.format(new Date(`${iso}-01T00:00:00Z`));
 const safeCategory = (category) => [...categoryKeys, "discount", "adjustment"].includes(category) ? category : "other";
 const bdi = (text) => `<bdi>${escapeHTML(text)}</bdi>`;
 const barcodeText = (item) => item.barcode
@@ -274,8 +401,11 @@ async function api(path, init) {
   const response = await fetch(path, init);
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || "error");
+    const error = new Error(body.error || "error");
+    error.matches = body.matches;
+    throw error;
   }
+  if (response.status === 204) return;
   return response.json();
 }
 
@@ -349,15 +479,28 @@ function empty(title, note, glyph) {
   return `<div class="empty"><span class="empty-icon">${icon(glyph)}</span><strong>${t(title)}</strong>${note ? `<p>${t(note)}</p>` : ""}</div>`;
 }
 
-function receiptRows(receipts) {
-  if (!receipts.length) return empty("noReceipts", "firstReceipt", "receipt");
+function receiptRows(receipts, filtered = false) {
+  if (!receipts.length) return filtered ? empty("noReceiptsInMonth", "noReceiptsInMonthHint", "receipt")
+    : empty("noReceipts", "firstReceipt", "receipt");
   return `<div class="receipt-list">${receipts.map((r) => `<button class="receipt-row" data-receipt="${r.id}">
     <span class="metric-icon">${icon("receipt")}</span><span><b>${bdi(r.merchant)}</b><small>${showDate(r.purchased_on)}</small></span>
     <strong>${money(r.total)}</strong>${icon("right")}</button>`).join("")}</div>`;
 }
 
-function metric(label, value, help, glyph, highlight = false) {
-  return `<article class="card metric ${highlight ? "feature" : ""}">
+function receiptHistory(receipts, selectedMonth) {
+  if (selectedMonth || !receipts.length) return receiptRows(receipts, Boolean(selectedMonth));
+  const groups = new Map();
+  for (const receipt of receipts) {
+    const period = receipt.purchased_on.slice(0, 7);
+    if (!groups.has(period)) groups.set(period, []);
+    groups.get(period).push(receipt);
+  }
+  return [...groups].map(([period, rows]) => `<section class="receipt-month-group">
+    <h2>${showMonth(period)}</h2>${receiptRows(rows)}</section>`).join("");
+}
+
+function metric(label, value, help, glyph, tone) {
+  return `<article class="card metric" data-tone="${tone}">
     <h2 class="metric-label"><span class="metric-icon">${icon(glyph)}</span>${t(label)}</h2>
     <div><strong>${value}</strong><small>${t(help)}</small></div>
   </article>`;
@@ -367,19 +510,19 @@ function categoryChart(rows) {
   const positive = rows.filter((row) => row.total > 0);
   const sum = positive.reduce((total, row) => total + row.total, 0);
   let cursor = 0;
-  let segments = positive.map((row, index) => {
+  const chartColor = (row) => row.total > 0 ? categoryColors[safeCategory(row.category)] : "var(--chart-neutral)";
+  const segments = positive.map((row) => {
     const end = cursor + (row.total / sum) * 100;
-    const segment = `${colors[index % colors.length]} ${cursor}% ${end}%`;
+    const segment = `${chartColor(row)} ${cursor}% ${end}%`;
     cursor = end;
     return segment;
   }).join(",");
   return `<div class="chart-body">
     <div class="donut" ${segments ? `style="--segments:${segments}"` : ""} aria-hidden="true"><span><b>${money(sum)}</b></span></div>
-    ${rows.length ? `<div class="chart-legend">${rows.map((row) => {
-      const index = positive.indexOf(row);
-      return `<div class="legend-line"><span class="dot" style="--dot:${index >= 0 ? colors[index % colors.length] : "#b4b9ae"}"></span>
-        <span>${t(safeCategory(row.category))}</span><strong>${money(row.total)}</strong></div>`;
-    }).join("")}</div>` : `<div class="empty"><strong>${t("noCategories")}</strong><p>${t("noReport")}</p></div>`}
+    ${rows.length ? `<div class="chart-legend">${rows.map((row) =>
+      `<div class="legend-line"><span class="dot" style="--dot:${chartColor(row)}"></span>
+        <span>${t(safeCategory(row.category))}</span><strong>${money(row.total)}</strong></div>`
+    ).join("")}</div>` : `<div class="empty"><strong>${t("noCategories")}</strong><p>${t("noReport")}</p></div>`}
   </div>`;
 }
 
@@ -392,21 +535,476 @@ function storeBars(stores) {
   </div>`).join("")}</div>`;
 }
 
-function dashboard(data) {
+const signedMoney = (amount) => `<bdi>${signedMoneyFormat.format(amount / 100)}</bdi>`;
+const budgetLabel = (category) => t(category === "overall" ? category : safeCategory(category));
+
+function budgetAmountField(category, amount) {
+  return `<span class="budget-amount-field">
+    <input name="${category}" type="number" inputmode="decimal" min=".01" max="10000000" step=".01"
+      ${category !== "overall" ? "required" : ""}
+      ${category === "overall" && amount != null ? 'aria-describedby="budget-overall-help"' : ""}
+      value="${amount == null ? "" : (amount / 100).toFixed(2)}">
+    <span aria-hidden="true">₪</span>
+  </span>`;
+}
+
+function budgetCategoryField(category, amount) {
+  return `<div class="budget-edit-row" data-budget-category="${category}">
+    <label><span>${budgetLabel(category)}</span>${budgetAmountField(category, amount)}</label>
+    <button type="button" class="icon-button remove-item" data-remove-budget="${category}"
+      aria-label="${t("removeBudgetCategory").replace("{category}", budgetLabel(category))}">
+      <i class="trash-icon" aria-hidden="true"></i>
+    </button>
+  </div>`;
+}
+
+function availableBudgetCategories(active) {
+  return `<option value="">${t("chooseBudgetCategory")}</option>${categoryKeys
+    .filter((category) => !active.has(category))
+    .map((category) => `<option value="${category}">${budgetLabel(category)}</option>`).join("")}`;
+}
+
+function budgetProgress(rows) {
+  if (!rows.length) return `<p class="hint">${t("noBudgets")}</p>`;
+  return `<div class="budget-list">${rows.map((row) => `<div class="budget-row" data-status="${row.status}">
+    <div class="money-row"><strong>${budgetLabel(row.category)}</strong><span>${money(row.spent)} / ${money(row.amount)}</span></div>
+    <progress value="${Math.min(row.spent, row.amount)}" max="${row.amount}" aria-label="${budgetLabel(row.category)}"></progress>
+    <small>${t(row.status)} · ${countFormat.format(Math.round(100 * row.spent / row.amount))}%</small>
+  </div>`).join("")}</div>`;
+}
+
+function budgetCard(rows) {
+  return `<section id="budget-card" class="card report" data-tone="teal" aria-labelledby="budget-title">
+    <div class="card-heading budget-heading">
+      <h2 id="budget-title" class="report-title"><span class="metric-icon">${icon("calendar")}</span>${t("budgets")}</h2>
+      <button type="button" id="edit-budget" class="button secondary" data-month="${month}"
+        aria-haspopup="dialog" aria-controls="budget-dialog">${t(rows.length ? "editBudgets" : "setBudgets")}</button>
+    </div>
+    <div id="budget-progress">${budgetProgress(rows)}</div>
+    <p id="budget-status" class="hint" role="status"></p>
+  </section>`;
+}
+
+function openBudgetDialog(trigger) {
+  const rows = trigger.budgets;
+  const overall = rows.find((row) => row.category === "overall");
+  const categories = rows.filter((row) => row.category !== "overall");
+  const active = new Set(categories.map(({category}) => category));
+  const form = $("budget-form");
+  form.dataset.month = trigger.dataset.month;
+  form.dataset.savedCategories = [...active].join(",");
+  $("budget-dialog-title").textContent = trigger.textContent;
+  $("budget-dialog-month").textContent = showMonth(form.dataset.month);
+  $("save-budgets").textContent = t("saveBudgets");
+  $("budget-fields").innerHTML = `
+    <label class="budget-overall"><strong>${t("overallLimit")}</strong>${budgetAmountField("overall", overall?.amount)}</label>
+    ${overall ? `<p class="hint" id="budget-overall-help">${t("budgetHelp")}</p>` : ""}
+    <div class="budget-category-editor">
+      <h3>${t("categoryLimits")}</h3>
+      <p class="hint">${t("budgetCategoryHelp")}</p>
+      <div id="budget-category-fields">${categories.map(({category, amount}) => budgetCategoryField(category, amount)).join("")}</div>
+      <label id="budget-category-picker" ${active.size === categoryKeys.length ? "hidden" : ""}>
+        <span>${t("addBudgetCategory")}</span>
+        <select id="budget-category-select">${availableBudgetCategories(active)}</select>
+      </label>
+    </div>`;
+  message($("budget-error"));
+  budgetDialog.showModal();
+  budgetDialog.querySelector(".budget-dialog-body").scrollTop = 0;
+}
+
+function comparisonTable(title, rows, compared) {
+  if (!rows.length) return `<p class="comparison-empty">${t("noComparisonData")}</p>`;
+  return `<div class="comparison-table"><table aria-label="${t(title)}">
+    <thead><tr><th scope="col">${t(title)}</th><th scope="col">${shortMonth(month)}</th>
+      <th scope="col">${shortMonth(compared)}</th><th scope="col">${t("change")}</th></tr></thead>
+    <tbody>${rows.map((row) => `<tr><th scope="row">${row.label}</th><td>${money(row.current)}</td>
+      <td>${money(row.previous)}</td><td>${signedMoney(row.change)}</td></tr>`).join("")}</tbody>
+  </table></div>`;
+}
+
+function comparisonBreakdown(key, content) {
+  return `<details name="spending-breakdown" data-comparison-detail="${key}" ${panelState.comparisonDetail === key ? "open" : ""}>
+    <summary>${t(key)}<span class="date-filter-chevron" aria-hidden="true"></span></summary>
+    ${content}
+  </details>`;
+}
+
+function tripCount(count) {
+  return count === 1 ? t("monthlyOneTrip") : t("monthlyTripCount").replace("{count}", countFormat.format(count));
+}
+
+function periodStats(trips, average) {
+  return `<p class="comparison-meta"><span>${tripCount(trips)}</span>
+    ${trips ? `<span>${t("compactAverage").replace("{amount}", money(average))}</span>` : ""}</p>`;
+}
+
+function trendScale(trend) {
+  const half = Math.max(100, ...trend.map(({total}) => total)) / 2;
+  const magnitude = 10 ** Math.floor(Math.log10(half));
+  return 2 * magnitude * [1, 2, 5, 10].find((step) => step * magnitude >= half);
+}
+
+function trendLabel(point) {
+  return point.trips
+    ? `<strong>${showMonth(point.month)}</strong><span>${money(point.total)}</span><span>${tripCount(point.trips)}</span>`
+    : `<strong>${showMonth(point.month)}</strong><span>${t("noSavedReceipts")}</span>`;
+}
+
+function spendingTrend(trend, range) {
+  return `<section id="spending-trend" class="spending-trend" data-range="${range}" aria-labelledby="spending-trend-title">
+    <div class="trend-heading">
+      <h3 id="spending-trend-title">${t("monthlyTrend")}</h3>
+      <select id="spending-trend-range" aria-label="${t("trendRange")}">
+        ${Object.entries(trendRanges).map(([value, label]) => `<option value="${value}" ${range === value ? "selected" : ""}>${t(label)}</option>`).join("")}
+      </select>
+    </div>
+    <p id="spending-trend-error" class="error" role="alert" hidden></p>
+    <div id="spending-trend-content">${trendPlot(trend)}</div>
+  </section>`;
+}
+
+function monthIndex(iso) {
+  const [year, monthNumber] = iso.split("-").map(Number);
+  return (year - 1) * 12 + monthNumber - 1;
+}
+
+function monthFromIndex(index) {
+  return `${String(Math.floor(index / 12) + 1).padStart(4, "0")}-${String(index % 12 + 1).padStart(2, "0")}`;
+}
+
+function trendTimeline(trend) {
+  const start = monthIndex(trend[0].month);
+  const span = monthIndex(trend.at(-1).month) - start + 1;
+  const selected = trend.find((point) => point.month === month)
+    ?? (month >= trend[0].month && month <= trend.at(-1).month ? {month, trips: 0} : trend.at(-1));
+  return {start, span, selected, position: (period) => (monthIndex(period) - start + .5) / span};
+}
+
+function trendTicks(trend, timeline) {
+  const {start, span, selected, position} = timeline;
+  const recorded = new Set(trend.filter(({trips}) => trips).map((point) => point.month));
+  const interval = span <= 12 ? 1 : Math.ceil(span / 10);
+  const picked = monthIndex(selected.month) - start;
+  const indices = new Set([picked]);
+  if (span - 1 - picked >= interval) indices.add(span - 1);
+  for (let index = 0; index < span; index += interval) {
+    if (interval === 1 || (Math.abs(index - picked) >= interval && span - 1 - index >= interval)) indices.add(index);
+  }
+  return [...indices].sort((a, b) => a - b).map((index) => {
+    const period = monthFromIndex(start + index);
+    const label = span > 12 ? shortMonth(period) : chartMonthFormat.format(new Date(`${period}-01T00:00:00Z`));
+    return `<li style="--point-x:${position(period) * 100}%"
+      aria-label="${escapeHTML(recorded.has(period) ? showMonth(period) : `${showMonth(period)} · ${t("noSavedReceipts")}`)}"
+      ${index === picked ? 'class="trend-selected-month" aria-current="date"' : ""}>${label}</li>`;
+  }).join("");
+}
+
+function trendPlot(trend) {
+  if (!trend.some(({trips}) => trips)) return `<p class="hint">${t("noTrendReceipts")}</p>`;
+  const timeline = trendTimeline(trend);
+  const {span, selected, position} = timeline;
+  const scale = trendScale(trend);
+  return `<div class="trend-chart">
+    <div class="trend-axis" aria-hidden="true">${[scale, scale / 2, 0].map((value) =>
+      `<bdi>${chartMoneyFormat.format(value / 100)}</bdi>`).join("")}</div>
+    <div class="trend-scroll">
+      <div class="trend-timeline" style="--trend-min-width:${span > 6 ? Math.min(span, 120) * 36 : 0}px">
+        <div class="trend-plot">
+          <canvas aria-hidden="true"></canvas>
+          ${trend.map((point, index) => point.trips ? `<button type="button" class="trend-point" data-trend-point="${index}"
+            aria-pressed="${point === selected}" aria-label="${escapeHTML(`${showMonth(point.month)} · ${moneyFormat.format(point.total / 100)} · ${tripCount(point.trips)}`)}"
+            style="--point-x:${position(point.month) * 100}%;--point-y:${(1 - point.total / scale) * 100}%"></button>` : "").join("")}
+        </div>
+        <ol class="trend-months">${trendTicks(trend, timeline)}</ol>
+      </div>
+    </div>
+  </div>
+  <div class="trend-footer">
+    <p class="trend-readout" aria-live="polite">${trendLabel(selected)}</p>
+    <p class="hint trend-scroll-hint" hidden>${t("trendScroll")}</p>
+  </div>`;
+}
+
+function mountSpendingTrend(trend) {
+  const chart = $("spending-trend");
+  const canvas = chart.querySelector("canvas");
+  if (!canvas) return;
+  const plot = canvas.parentElement;
+  const {selected, position} = trendTimeline(trend);
+  const direction = getComputedStyle(chart).direction;
+  const scroll = chart.querySelector(".trend-scroll");
+  const scrollHint = chart.querySelector(".trend-scroll-hint");
+  const center = position(selected.month) * plot.clientWidth - scroll.clientWidth / 2;
+  scroll.scrollLeft = Math.max(0, center) * (direction === "rtl" ? -1 : 1);
+  const scale = trendScale(trend);
+  const context = canvas.getContext("2d");
+  if (context) {
+    const draw = () => {
+      const {clientWidth: width, clientHeight: height} = plot;
+      if (!width || !height) return;
+      scrollHint.hidden = scroll.scrollWidth <= scroll.clientWidth;
+      const ratio = Math.min(window.devicePixelRatio || 1, 8192 / width);
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const style = getComputedStyle(chart);
+      context.strokeStyle = style.getPropertyValue("--border").trim();
+      context.lineWidth = 1;
+      context.beginPath();
+      for (const y of [.5, height / 2, height - .5]) {
+        context.moveTo(0, y);
+        context.lineTo(width, y);
+      }
+      context.stroke();
+      context.strokeStyle = style.getPropertyValue("--trend-bar").trim();
+      context.lineWidth = 2;
+      context.lineJoin = "round";
+      context.beginPath();
+      let previousMonth = -2;
+      for (const {month: period, trips, total} of trend) {
+        if (!trips) continue;
+        const offset = position(period);
+        const ordinal = monthIndex(period);
+        const x = width * (direction === "rtl" ? 1 - offset : offset);
+        const y = height * (1 - total / scale);
+        if (ordinal === previousMonth + 1) context.lineTo(x, y);
+        else context.moveTo(x, y);
+        previousMonth = ordinal;
+      }
+      context.stroke();
+    };
+    draw();
+    trendObserver = new ResizeObserver(draw);
+    trendObserver.observe(plot);
+    trendObserver.observe(scroll);
+  }
+
+  const readout = chart.querySelector(".trend-readout");
+  const points = [...chart.querySelectorAll("[data-trend-point]")];
+  let pinned = trend.indexOf(selected);
+  let tabStop = pinned !== -1 ? pinned : Number(points.at(-1).dataset.trendPoint);
+  let focused;
+  let hovered;
+  let displayed;
+  const showPoint = () => {
+    const current = hovered ?? focused ?? pinned;
+    for (const point of points) {
+      const index = Number(point.dataset.trendPoint);
+      point.toggleAttribute("data-active", index === current);
+      point.setAttribute("aria-pressed", String(index === pinned));
+      point.tabIndex = index === tabStop ? 0 : -1;
+    }
+    if (current !== displayed) readout.innerHTML = trendLabel(trend[current] ?? selected);
+    displayed = current;
+  };
+  for (const point of points) {
+    const index = Number(point.dataset.trendPoint);
+    point.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "touch") return;
+      hovered = index;
+      showPoint();
+    });
+    point.addEventListener("pointerleave", () => {
+      hovered = undefined;
+      showPoint();
+    });
+    point.addEventListener("focus", () => { hovered = undefined; focused = tabStop = index; showPoint(); });
+    point.addEventListener("blur", () => { focused = undefined; showPoint(); });
+    point.addEventListener("click", () => { pinned = tabStop = index; showPoint(); });
+    point.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === "Home") points[0].focus();
+      else if (event.key === "End") points.at(-1).focus();
+      else {
+        const step = (event.key === "ArrowRight") === (direction === "ltr") ? 1 : -1;
+        points[points.indexOf(point) + step]?.focus();
+      }
+    });
+  }
+  showPoint();
+}
+
+function comparisonSummary(comparison, total) {
+  const {month: compared, previous_total: previousTotal, current_trips: currentTrips, previous_trips: previousTrips} = comparison;
+  const currentAverage = currentTrips ? Math.round(total / currentTrips) : 0;
+  const previousAverage = previousTrips ? Math.round(previousTotal / previousTrips) : 0;
+  const tripDifference = currentTrips - previousTrips;
+  return `<div class="comparison-summary">
+      <div class="comparison-period">
+        <h3>${showMonth(month)}</h3>
+        <strong class="comparison-amount">${money(total)}</strong>
+        ${periodStats(currentTrips, currentAverage)}
+      </div>
+      <div class="comparison-period">
+        <h3><button type="button" id="comparison-month-choice" class="button" data-month="${compared}"
+          aria-haspopup="dialog" aria-controls="month-picker" aria-label="${t("compareWith")} · ${showMonth(compared)}">
+          ${icon("calendar")}<span>${showMonth(compared)}</span><span class="date-filter-chevron" aria-hidden="true"></span>
+        </button></h3>
+        <strong class="comparison-amount">${money(previousTotal)}</strong>
+        ${periodStats(previousTrips, previousAverage)}
+      </div>
+      <div class="comparison-period comparison-difference">
+        <h3>${t("change")}</h3>
+        <strong class="comparison-amount">${signedMoney(total - previousTotal)}</strong>
+        <p class="comparison-meta"><span>${t("monthlyTripCount").replace("{count}", `<bdi>${tripDifference > 0 ? "+" : ""}${countFormat.format(tripDifference)}</bdi>`)}</span>
+          ${currentTrips && previousTrips ? `<span>${t("compactAverage").replace("{amount}", signedMoney(currentAverage - previousAverage))}</span>` : ""}</p>
+      </div>
+    </div>`;
+}
+
+function comparisonBreakdowns(comparison) {
+  const categories = comparison.categories.map((row) => ({...row, label: t(safeCategory(row.label))}));
+  const stores = comparison.stores.map((row) => ({...row, label: bdi(row.label)}));
+  return `<div class="comparison-breakdowns">
+    ${comparisonBreakdown("comparisonCategories", comparisonTable("category", categories, comparison.month))}
+    ${comparisonBreakdown("comparisonStores", comparisonTable("store", stores, comparison.month))}
+  </div>`;
+}
+
+function comparisonReport(data, range) {
+  return `<section id="spending-comparison" class="card report" data-tone="blue" aria-labelledby="comparison-title">
+    <h2 id="comparison-title" class="report-title"><span class="metric-icon">${icon("chart")}</span>${t("comparison")}</h2>
+    <p id="comparison-error" class="error" role="alert" hidden></p>
+    ${comparisonSummary(data.comparison, data.total)}
+    ${spendingTrend(data.trend, range)}
+    ${comparisonBreakdowns(data.comparison)}
+  </section>`;
+}
+
+async function changeComparisonMonth(value) {
+  const section = $("spending-comparison");
+  const trigger = $("comparison-month-choice");
+  if (!section || !trigger) return;
+  // A second choice supersedes an earlier request, including a return to the displayed month.
+  const ticket = Symbol();
+  section.ticket = ticket;
+  message($("comparison-error"));
+  if (value === trigger.dataset.month) {
+    section.removeAttribute("aria-busy");
+    return;
+  }
+  section.setAttribute("aria-busy", "true");
+  try {
+    const query = new URLSearchParams({month, compare: value});
+    const data = await api(`/api/journal?${query}`);
+    if (!section.isConnected || section.ticket !== ticket) return;
+    const focused = document.activeElement;
+    comparisonMonth = value;
+    section.querySelector(".comparison-summary").outerHTML = comparisonSummary(data.comparison, data.total);
+    section.querySelector(".comparison-breakdowns").outerHTML = comparisonBreakdowns(data.comparison);
+    const next = focused?.matches("[data-comparison-detail] > summary")
+      ? $("spending-comparison").querySelector("details[open] > summary") : $("comparison-month-choice");
+    if (focused === trigger || !focused?.isConnected) next?.focus({preventScroll: true});
+  } catch (error) {
+    if (section.isConnected && section.ticket === ticket) message($("comparison-error"), error.message);
+  } finally {
+    if (section.ticket === ticket) section.removeAttribute("aria-busy");
+  }
+}
+
+async function changeSpendingRange(select) {
+  const range = select.value;
+  if (!Object.hasOwn(trendRanges, range)) return;
+  const chart = $("spending-trend");
+  const content = $("spending-trend-content");
+  const ticket = Symbol();
+  chart.ticket = ticket;
+  panelState.trendRange = range;
+  rememberPanelState();
+  message($("spending-trend-error"));
+  if (chart.dataset.range === range) {
+    content.removeAttribute("aria-busy");
+    return;
+  }
+  content.setAttribute("aria-busy", "true");
+  try {
+    const query = new URLSearchParams({month, range});
+    const trend = await api(`/api/spending-trend?${query}`);
+    if (!chart.isConnected || chart.ticket !== ticket) return;
+    trendObserver?.disconnect();
+    trendObserver = undefined;
+    content.innerHTML = trendPlot(trend);
+    chart.dataset.range = range;
+    mountSpendingTrend(trend);
+  } catch (error) {
+    if (!chart.isConnected || chart.ticket !== ticket) return;
+    select.value = panelState.trendRange = chart.dataset.range;
+    rememberPanelState();
+    message($("spending-trend-error"), error.message);
+  } finally {
+    if (chart.ticket === ticket) content.removeAttribute("aria-busy");
+  }
+}
+
+function dashboard(data, range) {
   const count = data.receipts.length;
   return `<div class="dashboard">
     <div class="metrics">
-      ${metric("spending", money(data.total), "tracked", "chart", true)}
-      ${metric("logged", count, "thisMonth", "receipt")}
-      ${metric("average", money(count ? Math.round(data.total / count) : 0), "perTrip", "basket")}
+      ${metric("spending", money(data.total), "tracked", "chart", "violet")}
+      ${metric("logged", count, "thisMonth", "receipt", "rose")}
+      ${metric("average", money(count ? Math.round(data.total / count) : 0), "perTrip", "basket", "teal")}
     </div>
     <div class="reports">
-      <section class="card report"><div class="card-heading"><div><h2>${t("categories")}</h2><p>${t("categoriesHint")}</p></div></div>${categoryChart(data.categories)}</section>
-      <section class="card report"><div class="card-heading"><div><h2>${t("stores")}</h2><p>${t("storesHint")}</p></div></div>${storeBars(data.stores)}</section>
+      <section class="card report"><h2 class="report-title"><span class="metric-icon">${icon("grid")}</span>${t("categories")}</h2>${categoryChart(data.categories)}</section>
+      <section class="card report" data-tone="amber"><h2 class="report-title"><span class="metric-icon">${icon("basket")}</span>${t("stores")}</h2>${storeBars(data.stores)}</section>
     </div>
-    <section class="card recent"><div class="card-heading"><h2>${t("recent")}</h2><a class="link-button" href="#receipts">${t("viewAll")}</a></div>
-      ${receiptRows(data.receipts.slice(0, 5))}</section>
+    ${budgetCard(data.budgets)}
+    ${comparisonReport(data, range)}
+    <section id="price-alert-card" class="card report" data-tone="amber" aria-labelledby="price-alert-title" hidden></section>
+    <section class="card recent" data-tone="rose"><div class="card-heading"><h2>${t("recent")}</h2><a class="link-button" href="#receipts" data-all-receipts>${t("viewAll")}</a></div>
+      ${receiptRows(data.recent_receipts)}</section>
   </div>`;
+}
+
+function priceAlertRows(alerts) {
+  return `<div class="receipt-list price-alert-list">${alerts.map((alert) => {
+    const delta = alert.current_rate - alert.previous_rate;
+    const percent = new Intl.NumberFormat(language === "he" ? "he-IL" : "en-IL",
+      {style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 1}).format(delta / alert.previous_rate);
+    return `<button type="button" class="receipt-row" data-product="${alert.product_id}" data-name="${escapeHTML(alert.name)}">
+      <span class="metric-icon">${icon("chart")}</span>
+      <span><b>${bdi(alert.name)}</b><small>${bdi(alert.merchant)} · ${showDate(alert.previous_date)} ${money(alert.previous_rate)}
+        · ${showDate(alert.purchased_on)} ${money(alert.current_rate)} ${rateUnit(alert)}</small></span>
+      <strong>${bdi(percent)}</strong>${icon("right")}
+    </button>`;
+  }).join("")}</div>`;
+}
+
+async function loadPriceAlerts(expanded = false) {
+  const card = $("price-alert-card");
+  if (!card) return;
+  try {
+    const {alerts, unread} = await api("/api/price-alerts");
+    if (!card.isConnected) return;
+    card.hidden = !alerts.length;
+    card.innerHTML = `<div class="card-heading alert-heading">
+      <h2 id="price-alert-title" class="report-title"><span class="metric-icon">${icon("chart")}</span>${t("priceAlerts")}</h2>
+      ${unread ? `<button type="button" class="link-button" id="read-price-alerts">${t("markPriceAlertsRead")} (${countFormat.format(unread)})</button>` : ""}
+    </div>${priceAlertRows(expanded ? alerts : alerts.slice(0, 3))}
+    ${alerts.length > 3 && !expanded ? `<button type="button" class="link-button" id="more-price-alerts">${t("showAllPriceAlerts")}</button>` : ""}
+    <p id="price-alert-list-error" class="error" role="alert" hidden></p>`;
+  } catch {
+    if (card.isConnected) card.hidden = true;
+  }
+}
+
+async function loadAlertSettings() {
+  const form = $("price-alert-settings");
+  form.inert = true;
+  message($("price-alert-settings-status"));
+  try {
+    const {settings} = await api("/api/price-alerts");
+    form.elements.increases.checked = settings.increases;
+    form.elements.decreases.checked = settings.decreases;
+    form.elements.threshold.value = settings.threshold;
+    form.elements.min_purchases.value = settings.min_purchases;
+  } catch (error) {
+    message($("price-alert-settings-status"), error.message);
+    return;
+  }
+  form.inert = false;
 }
 
 async function loadProducts() {
@@ -416,14 +1014,17 @@ async function loadProducts() {
   const controller = new AbortController();
   searchRequest = controller;
   try {
-    const list = await api(`/api/products?q=${encodeURIComponent(field.value)}`, {signal: controller.signal});
-    if (field !== $("product-search")) return;
+    const query = new URLSearchParams({q: field.value, compare: comparableProducts ? "1" : "0"});
+    const list = await api(`/api/products?${query}`, {signal: controller.signal});
+    if (field !== $("product-search") || searchRequest !== controller) return;
     message($("page-error"));
     $("product-list").innerHTML = list.length ? list.map((product) =>
       `<button class="receipt-row" data-product="${product.id}" data-name="${escapeHTML(product.name)}">
-        <span class="metric-icon">${icon("box")}</span><span><b>${bdi(product.name)}</b><small>${t(safeCategory(product.category))}</small></span>
+        <span class="metric-icon">${icon("box")}</span><span><b>${bdi(product.name)}</b>
+          <small>${t(safeCategory(product.category))}${product.barcode ? ` · ${bdi(product.barcode)}` : ""}
+            ${product.merchant ? ` · ${bdi(product.merchant)}` : ""}</small></span>
         <strong>${product.purchases}</strong>${icon("right")}
-      </button>`).join("") : empty("noProducts", null, "box");
+      </button>`).join("") : empty(comparableProducts ? "noComparableProducts" : "noProducts", null, "box");
   } catch (error) {
     if (error.name !== "AbortError" && field === $("product-search")) message($("page-error"), error.message);
   }
@@ -434,43 +1035,91 @@ async function render() {
   const page = ["receipts", "products", "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
   $("page-title").textContent = t(page);
   $("month-toolbar").hidden = page === "products" || page === "settings";
+  $("receipt-date-filter").hidden = page !== "receipts";
+  $("month-control").hidden = page !== "overview";
   $("settings").hidden = page !== "settings";
-  $("month-label").textContent = monthFormat.format(new Date(`${month}-01T00:00:00Z`));
+  $("month-label").textContent = showMonth(month);
+  if (page === "receipts") {
+    const isCurrent = receiptMonth === localDate().slice(0, 7);
+    const customMonth = receiptMonth && !isCurrent ? showMonth(receiptMonth) : "";
+    $("receipt-all-dates").setAttribute("aria-pressed", String(!receiptMonth));
+    $("receipt-current-month").setAttribute("aria-pressed", String(isCurrent));
+    $("receipt-month-choice").setAttribute("aria-pressed", String(Boolean(customMonth)));
+    $("receipt-month-choice").setAttribute("aria-label", customMonth ? `${t("chooseMonth")} · ${customMonth}` : t("chooseMonth"));
+    $("receipt-month-label").textContent = customMonth || t("chooseMonth");
+  }
   document.querySelectorAll("[data-nav]").forEach((node) => {
     if (node.dataset.nav === page) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
   });
   message($("page-error"));
+  trendObserver?.disconnect();
+  trendObserver = undefined;
   $("view").replaceChildren();
-  if (page === "settings") return;
+  if (page === "settings") {
+    void loadAlertSettings();
+    return;
+  }
   if (page === "products") {
-    $("view").innerHTML = `<section class="card product-card"><h2>${t("history")}</h2><p class="hint">${t("productHint")}</p>
+    $("view").innerHTML = `<section class="card product-card" data-tone="teal"><h2>${t("history")}</h2><p class="hint">${t("productHint")}</p>
       <label class="product-search" style="display:block"><input type="search" id="product-search" aria-label="${t("search")}" placeholder="${t("search")}" dir="auto"></label>
+      <button type="button" class="button secondary compare-product-filter" id="compare-products" aria-pressed="${comparableProducts}">
+        ${icon("basket")}${t("compareProducts")}</button>
       <div id="product-list" class="receipt-list"></div></section>`;
     $("product-search").addEventListener("input", loadProducts);
+    $("compare-products").addEventListener("click", (event) => {
+      comparableProducts = !comparableProducts;
+      event.currentTarget.setAttribute("aria-pressed", String(comparableProducts));
+      loadProducts();
+    });
     await loadProducts();
     return;
   }
   try {
-    const data = await api(`/api/journal?month=${encodeURIComponent(month)}`);
-    if (ticket !== viewCounter) return;
-    $("view").innerHTML = page === "overview" ? dashboard(data) : `<section class="card recent"><h2>${t("receipts")}</h2>${receiptRows(data.receipts)}</section>`;
+    if (page === "receipts") {
+      const selectedMonth = receiptMonth;
+      const filter = selectedMonth ? `?month=${encodeURIComponent(selectedMonth)}` : "";
+      const receipts = await api(`/api/receipts${filter}`);
+      if (ticket !== viewCounter) return;
+      $("view").innerHTML = `<div class="card recent" data-tone="rose">${receiptHistory(receipts, selectedMonth)}</div>`;
+    } else {
+      const range = panelState.trendRange;
+      const query = new URLSearchParams({month, compare: comparisonMonth ?? shiftedMonth(-1) ?? month, range});
+      const data = await api(`/api/journal?${query}`);
+      if (ticket !== viewCounter) return;
+      $("view").innerHTML = dashboard(data, range);
+      $("edit-budget").budgets = data.budgets;
+      mountSpendingTrend(data.trend);
+      void loadPriceAlerts();
+    }
   } catch (error) {
     if (ticket === viewCounter) message($("page-error"), error.message);
   }
 }
 
-function shiftMonth(delta) {
+function shiftedMonth(delta) {
   const shifted = new Date(`${month}-01T00:00:00Z`);
   shifted.setUTCMonth(shifted.getUTCMonth() + delta);
   if (shifted.getUTCFullYear() >= 1 && shifted.getUTCFullYear() <= 9999) {
-    month = shifted.toISOString().slice(0, 7);
+    return shifted.toISOString().slice(0, 7);
+  }
+}
+
+function shiftMonth(delta) {
+  const shifted = shiftedMonth(delta);
+  if (shifted) {
+    month = shifted;
     render();
   }
 }
 
 function pickerMonth(number) {
   return `${String(pickerYear).padStart(4, "0")}-${String(number).padStart(2, "0")}`;
+}
+
+function selectedPickerMonth() {
+  if (monthPickerTrigger?.id === "comparison-month-choice") return monthPickerTrigger.dataset.month;
+  return monthPickerTrigger?.id === "receipt-month-choice" ? receiptMonth : month;
 }
 
 function updatePickerYear(year) {
@@ -482,34 +1131,55 @@ function updatePickerYear(year) {
   for (const button of $("month-options").children) {
     const value = pickerMonth(button.dataset.month);
     button.setAttribute("aria-label", monthFormat.format(new Date(`${value}-01T00:00:00Z`)));
-    button.setAttribute("aria-pressed", String(value === month));
+    button.setAttribute("aria-pressed", String(value === selectedPickerMonth()));
     if (value === now) button.setAttribute("aria-current", "date");
     else button.removeAttribute("aria-current");
   }
 }
 
-function openMonthPicker() {
+function openMonthPicker(trigger) {
+  monthPickerTrigger = trigger;
   $("month-options").innerHTML = Array.from({length: 12}, (_, index) => {
     const name = monthNameFormat.format(new Date(Date.UTC(2024, index, 1)));
     return `<button type="button" class="button month-option" data-month="${index + 1}">${escapeHTML(name)}</button>`;
   }).join("");
-  updatePickerYear(Number(month.slice(0, 4)));
+  const initial = selectedPickerMonth() ?? localDate().slice(0, 7);
+  updatePickerYear(Number(initial.slice(0, 4)));
   monthPicker.showModal();
-  $("month-options").querySelector('[aria-pressed="true"]').focus();
+  const options = $("month-options");
+  (options.querySelector('[aria-pressed="true"]') ?? options.querySelector('[aria-current="date"]')
+    ?? options.firstElementChild).focus();
 }
 
 function selectMonth(value) {
   monthPicker.close();
-  if (value !== month) {
+  if (monthPickerTrigger?.id === "comparison-month-choice") {
+    void changeComparisonMonth(value);
+  } else if (monthPickerTrigger?.id === "receipt-month-choice") {
+    selectReceiptMonth(value);
+  } else if (value !== month) {
     month = value;
     render();
   }
 }
 
+function selectReceiptMonth(value) {
+  if (value === receiptMonth) return;
+  receiptMonth = value;
+  render();
+}
+
 function resetEditor() {
   $("details").ticket = undefined;
+  $("details").receipt = undefined;
+  delete editor.dataset.savedReceipt;
   requestId = undefined;
+  importFingerprint = undefined;
+  clearImportConfirmation();
   reviewNotice = undefined;
+  reviewSaveAttempted = false;
+  $("review").querySelectorAll("[aria-invalid]").forEach((field) => showReceiptFieldError(field));
+  message($("review-items-error"));
   scanRequest?.abort();
   scanRequest = undefined;
   delete editor.dataset.scanning;
@@ -526,6 +1196,9 @@ function resetEditor() {
   $("details").replaceChildren();
   $("camera").value = "";
   $("upload").value = "";
+  $("import-file").value = "";
+  $("email-import").reset();
+  $("email-import-panel").open = false;
   $("review").reset();
   $("items").replaceChildren();
   $("payments").replaceChildren();
@@ -555,8 +1228,9 @@ function addItem(item = {}) {
       <label class="item-name"><span>${t("name")}</span><span class="item-name-control">
         <textarea data-field="name" rows="1" maxlength="160" required dir="auto"></textarea>
       </span></label>
-      ${barcodeText(item)}
-      <input type="hidden" data-field="barcode" value="${escapeHTML(item.barcode)}">
+      <label class="editable-barcode"><span>${t("barcode")}</span><input data-field="barcode" type="text"
+        dir="ltr" autocomplete="off" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9\\-]{0,31}"
+        value="${escapeHTML(item.barcode)}"></label>
     </div>
     <div class="item-measure">
       <div class="item-unit">
@@ -654,6 +1328,7 @@ function openReview(draft = {}, notice = "", restoring = false) {
   requestId = draft.requestId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
     (byte) => byte.toString(16).padStart(2, "0")).join("");
   reviewNotice = notice;
+  importFingerprint = draft.importFingerprint;
   $("capture-options").hidden = true;
   $("review-photo").append($("photo-stage"));
   $("review").hidden = false;
@@ -682,7 +1357,7 @@ function collect() {
   }
   return {
     merchant: $("merchant").value, date: $("date").value, total: $("total").value, discount: $("discount").value || "0",
-    requestId, metadata,
+    requestId, metadata, importFingerprint,
     items: [...$("items").children].map((row) => Object.fromEntries(
       [...row.querySelectorAll("[data-field]:not([type=radio]), [data-field]:checked")]
         .map((input) => [input.dataset.field, input.value || (input.dataset.field === "discount" ? "0" : "")])
@@ -691,8 +1366,10 @@ function collect() {
 }
 
 function rememberDraft() {
+  const draft = collect();
+  if (importConfirmation && importConfirmation.draft !== JSON.stringify(draft)) clearImportConfirmation();
   try {
-    sessionStorage.setItem(draftKey, JSON.stringify({...collect(), reviewNotice}));
+    sessionStorage.setItem(draftKey, JSON.stringify({...draft, reviewNotice}));
   } catch {}
 }
 
@@ -752,29 +1429,96 @@ function validateTotal() {
   summary.classList.toggle("warn", complete && diff !== 0);
   summary.innerHTML = !complete ? t("waiting") : diff === 0 ? t("matched") :
     `${t("itemSubtotal")} · ${money(expected)}<br>${t("difference")} · <strong>${money(diff)}</strong>`;
-  $("save").disabled = saving || !complete;
 }
 
-async function scanFile(input) {
-  const photo = input.files[0];
-  if (!photo) return;
+function receiptFieldError(field) {
+  if (field.required && !field.value.trim() && !field.validity.badInput) return "requiredField";
+  if (field.validity.valid) return "";
+  if (field.dataset.field === "quantity") return "invalid_quantity";
+  if (field.dataset.field === "barcode") return "invalid_barcode";
+  if (field.dataset.receiptField === "purchase_time") return "invalid_purchase_time";
+  if (field.type === "number") return "invalid_money";
+  if (field.type === "date") return "invalid_date";
+  return "error";
+}
+
+function showReceiptFieldError(field, key) {
+  const label = field.closest("label");
+  let note = label.querySelector(".field-error");
+  if (!key) {
+    if (note) {
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+      note.remove();
+    }
+    return;
+  }
+  if (!note) {
+    const caption = label.firstElementChild;
+    caption.id ||= `receipt-field-label-${nextFieldError++}`;
+    note = document.createElement("small");
+    note.className = "field-error";
+    note.id = `${caption.id}-error`;
+    label.append(note);
+    field.setAttribute("aria-labelledby", caption.id);
+    field.setAttribute("aria-describedby", note.id);
+    field.setAttribute("aria-invalid", "true");
+  }
+  if (note.textContent !== t(key)) note.textContent = t(key);
+}
+
+function validateReceiptFields(focusFirst = false) {
+  let firstInvalid;
+  for (const field of $("review").querySelectorAll("input, textarea")) {
+    if (!field.willValidate || field.type === "radio") continue;
+    const key = receiptFieldError(field);
+    if (key || field.hasAttribute("aria-invalid")) showReceiptFieldError(field, key);
+    if (key) {
+      firstInvalid ??= field;
+      const details = field.closest("details");
+      if (details && focusFirst) details.open = true;
+    }
+  }
+  const noItems = !$("items").children.length;
+  message($("review-items-error"), noItems ? "requiredItem" : "");
+  if (noItems && (!firstInvalid || firstInvalid.closest(".receipt-finances"))) firstInvalid = $("add-item");
+  if (focusFirst && firstInvalid) {
+    firstInvalid.focus({preventScroll: true});
+    firstInvalid.scrollIntoView({block: "center"});
+  }
+  return !firstInvalid;
+}
+
+function refreshReceiptReview() {
+  validateTotal();
+  if (reviewSaveAttempted) validateReceiptFields();
+  rememberDraft();
+}
+
+async function scanReceipt({file, emailText, importing = false}) {
+  if (!file && !emailText) return;
   resetEditor();
-  if (photo.size > 15.9 * 1024 * 1024) {
+  if (file && file.size > 15.9 * 1024 * 1024) {
     $("capture-options").hidden = false;
     message($("editor-error"), "image_size");
     return;
   }
-  photoURL = URL.createObjectURL(photo);
-  $("photo-preview").src = photoURL;
+  if (!importing) {
+    photoURL = URL.createObjectURL(file);
+    $("photo-preview").src = photoURL;
+  }
   editor.dataset.scanning = "";
-  message($("scan-status"), "scanning");
+  message($("scan-status"), importing ? "importingReceipt" : "scanning");
   const controller = new AbortController();
   scanRequest = controller;
   const body = new FormData();
-  body.append("receipt", photo);
+  if (file) body.append("receipt", file);
+  else body.append("email_text", emailText);
   if (scanModel) body.append("model", scanModel);
   try {
-    const draft = await api("/api/scan", {method: "POST", headers: postHeaders, body, signal: controller.signal});
+    const draft = await api(importing ? "/api/import-receipt" : "/api/scan", {
+      method: "POST", headers: postHeaders, body, signal: controller.signal,
+    });
     if (scanRequest !== controller || !editor.open) return;
     let notice = draft.scan_partial ? "partialScan" : "";
     if (draft.unverified_items) notice = "unverifiedItems";
@@ -784,6 +1528,10 @@ async function scanFile(input) {
     if (controller.signal.aborted || !editor.open) return;
     message($("scan-status"));
     $("capture-options").hidden = false;
+    if (emailText) {
+      $("email-import-panel").open = true;
+      $("email-body").value = emailText;
+    }
     message($("editor-error"), error.message);
   } finally {
     if (scanRequest === controller) {
@@ -793,91 +1541,284 @@ async function scanFile(input) {
   }
 }
 
-async function submit(event) {
+function showReceiptNotice(key) {
+  const notice = $("receipt-notice");
+  const ticket = Symbol();
+  notice.ticket = ticket;
+  delete notice.dataset.status;
+  notice.textContent = t(key);
+  clearTimeout(receiptNoticeTimer);
+  receiptNoticeTimer = setTimeout(() => { notice.textContent = ""; }, 4000);
+  return ticket;
+}
+
+async function showSaveNotice(receiptMonth, receiptId) {
+  const ticket = showReceiptNotice("savedReceipt");
+  const notice = $("receipt-notice");
+  const [budgets, prices] = await Promise.allSettled([
+    api(`/api/budgets?month=${encodeURIComponent(receiptMonth)}`), api("/api/price-alerts"),
+  ]);
+  const alerts = (budgets.value ?? []).filter(({status}) => status !== "on_track");
+  const newPrices = prices.value?.alerts.some((alert) => alert.receipt_id === receiptId);
+  if (notice.ticket !== ticket || (!alerts.length && !newPrices)) return;
+  if (alerts.length) notice.dataset.status = alerts.some(({status}) => status === "exceeded") ? "exceeded" : "approaching";
+  notice.textContent = [t("savedReceipt"), ...alerts.map(({category, status}) => `${budgetLabel(category)} · ${t(status)}`),
+    ...(newPrices ? [t("newPriceAlerts")] : [])].join("\n");
+  clearTimeout(receiptNoticeTimer);
+  receiptNoticeTimer = setTimeout(() => { notice.textContent = ""; }, 7500);
+}
+
+function clearImportConfirmation() {
+  importConfirmation = undefined;
+  $("import-duplicate").hidden = true;
+  $("import-matches").replaceChildren();
+}
+
+async function submit(event, acceptImport = false) {
   event.preventDefault();
-  if (saving || $("save").disabled) return;
+  if (saving) return;
+  reviewSaveAttempted = true;
+  message($("editor-error"));
+  if (!validateReceiptFields(true)) return;
+  const draft = collect();
+  if (acceptImport) {
+    if (importConfirmation?.draft !== JSON.stringify(draft)) return;
+    draft.confirmedImportMatches = importConfirmation.ids;
+  }
   saving = true;
+  $("save").disabled = true;
   $("save").dataset.saving = "";
   $("save-label").textContent = t("savingReceipt");
   $("close").disabled = true;
   $("review").inert = true;
-  validateTotal();
-  message($("editor-error"));
-  const draft = collect();
   try {
-    await api("/api/receipts", {method: "POST", headers: {...postHeaders, "Content-Type": "application/json"}, body: JSON.stringify(draft)});
+    const saved = await api("/api/receipts", {method: "POST", headers: {...postHeaders, "Content-Type": "application/json"}, body: JSON.stringify(draft)});
     dismissEditor();
-    $("receipt-notice").textContent = t("savedReceipt");
-    clearTimeout(receiptNoticeTimer);
-    receiptNoticeTimer = setTimeout(() => { $("receipt-notice").textContent = ""; }, 4000);
-    month = draft.date.slice(0, 7);
+    const savedMonth = draft.date.slice(0, 7);
+    if (["#receipts", "#products"].includes(location.hash) && savedMonth !== receiptMonth) receiptMonth = null;
+    void showSaveNotice(savedMonth, saved.id);
     if (location.hash === "#products") location.hash = "#receipts";
     else render();
   } catch (error) {
-    message($("editor-error"), error.message);
-    $("editor-error").scrollIntoView({block: "nearest"});
+    if (error.message === "duplicate_import" && error.matches?.length) {
+      importConfirmation = {draft: JSON.stringify(collect()), ids: error.matches.map(({id}) => id)};
+      $("import-matches").innerHTML = error.matches.map((match) =>
+        `<li>${bdi(match.merchant)} · ${showDate(match.purchased_on)} · ${money(match.total)}</li>`).join("");
+      $("import-duplicate").hidden = false;
+    } else {
+      message($("editor-error"), error.message);
+      $("editor-error").scrollIntoView({block: "nearest"});
+    }
   } finally {
     saving = false;
+    $("save").disabled = false;
     delete $("save").dataset.saving;
     $("save-label").textContent = t("save");
     $("close").disabled = false;
     $("review").inert = false;
-    validateTotal();
+    if (!$("import-duplicate").hidden) $("import-duplicate").focus();
   }
 }
 
 function receiptMetadata(metadata) {
-  const rows = Object.entries(metadataLabels)
-    .filter(([field]) => metadata[field] != null)
-    .map(([field, label]) => {
-      const value = metadata[field];
-      const formatted = typeof value === "number" ? money(value) : bdi(value);
-      return `<div><dt>${t(label).replace(" (₪)", "")}</dt><dd>${formatted}</dd></div>`;
-    });
+  const store = [];
+  const totals = [];
+  for (const [field, label] of Object.entries(metadataLabels)) {
+    const value = metadata[field];
+    if (value == null) continue;
+    const numeric = typeof value === "number";
+    (numeric ? totals : store).push(
+      `<div><dt>${t(label).replace(" (₪)", "")}</dt><dd>${numeric ? money(value) : bdi(value)}</dd></div>`
+    );
+  }
   const payments = (metadata.payments ?? []).map(({method, amount}) =>
     `<div><dt>${paymentName(method)}</dt><dd>${amount == null ? "—" : money(amount)}</dd></div>`);
-  if (!rows.length && !payments.length) return "";
-  return `<details class="receipt-fields saved-metadata" open><summary>${t("savedReceiptDetails")}</summary>
-    ${rows.length ? `<dl class="receipt-data">${rows.join("")}</dl>` : ""}
-    ${payments.length ? `<h3>${t("payments")}</h3><dl class="receipt-data">${payments.join("")}</dl>` : ""}
+  const groups = [["receiptDetails", store], ["receiptSummary", totals], ["payments", payments]]
+    .filter(([, rows]) => rows.length);
+  if (!groups.length) return "";
+  return `<details id="saved-receipt-metadata" class="saved-receipt-metadata" ${panelState.savedReceiptDetails ? "open" : ""}>
+    <summary>${t("savedReceiptDetails")}<span class="date-filter-chevron" aria-hidden="true"></span></summary>
+    <div class="saved-receipt-meta-groups">${groups.map(([heading, rows]) =>
+      `<section><h4>${t(heading)}</h4><dl>${rows.join("")}</dl></section>`).join("")}</div>
   </details>`;
+}
+
+function savedReceipt(receipt) {
+  const {metadata = {}, items, discount, adjustment, purchased_on: date, total} = receipt;
+  const itemTotal = items.reduce((sum, item) => sum + item.amount - item.discount, 0);
+  return `<div class="saved-receipt">
+    <div class="saved-receipt-summary">
+      <div class="saved-receipt-paid"><span>${t("savedReceiptTotal")}</span><strong>${money(total)}</strong></div>
+      <div class="saved-receipt-facts">
+        <span>${icon("calendar")}${showDate(date)}${metadata.purchase_time ? ` <span class="saved-receipt-time"><bdi dir="ltr">${escapeHTML(metadata.purchase_time)}</bdi></span>` : ""}</span>
+      </div>
+    </div>
+    <section aria-labelledby="saved-receipt-items-title">
+      <div class="saved-receipt-items-heading">
+        <h3 id="saved-receipt-items-title">${t("lineItems")}</h3><span aria-hidden="true">${countFormat.format(items.length)}</span>
+      </div>
+      <ul class="saved-receipt-items">${items.map((item) => `<li>
+        <div class="saved-receipt-item"><strong>${bdi(item.name)}</strong>
+          <div class="saved-receipt-item-meta"><span>${quantityText(item)}</span>
+            ${item.unit_price != null ? `<span>${money(item.unit_price)} ${rateUnit(item)}</span>` : ""}</div>
+          ${barcodeText(item)}
+        </div>
+        <div class="saved-receipt-item-price"><strong>${money(item.amount - item.discount)}</strong>
+          ${item.discount ? `<small>${t("lineTotal")} · <s>${money(item.amount)}</s></small>` : ""}</div>
+      </li>`).join("")}</ul>
+      ${discount || adjustment ? `<dl class="saved-receipt-totals">
+        <div><dt>${t("itemsSubtotal")}</dt><dd>${money(itemTotal)}</dd></div>
+        ${discount ? `<div><dt>${t("receiptDiscount").replace(" (₪)", "")}</dt><dd>${money(-discount)}</dd></div>` : ""}
+        ${adjustment ? `<div><dt>${t("adjustment")}</dt><dd>${signedMoney(adjustment)}</dd></div>` : ""}
+      </dl>` : ""}
+    </section>
+    ${receiptMetadata(metadata)}
+    <div class="saved-receipt-actions">
+      <button type="button" class="link-button delete-receipt-trigger" data-delete-receipt aria-haspopup="dialog">
+        <i class="trash-icon" aria-hidden="true"></i>${t("deleteReceipt")}
+      </button>
+    </div>
+  </div>`;
+}
+
+function productPrices({history, stores}) {
+  if (!history.length) return empty("noPrices", null, "chart");
+  const units = [
+    {unit: "piece", label: "perPiece"}, {unit: "kg", label: "perKg"}, {unit: null, label: "unknownUnit"},
+  ];
+  return `<section class="price-comparison"><h3>${t("latestPrices")}</h3><p class="hint">${t("priceHint")}</p>
+    ${units.map(({unit, label}) => {
+      const rows = stores.filter((row) => row.quantity_unit === unit)
+        .sort((a, b) => a.effective_rate - b.effective_rate || a.merchant.localeCompare(b.merchant));
+      if (!rows.length) return "";
+      const lowest = rows[0].effective_rate;
+      const historical = unit && rows.length > 1
+        ? rows.reduce((best, row) => row.recorded_low < best.recorded_low ? row : best) : null;
+      return `<h4>${t(label)}</h4>
+      ${historical?.recorded_low < lowest ? `<p class="hint">${t("recordedLow")} · ${money(historical.recorded_low)}
+        · ${bdi(historical.merchant)} · ${showDate(historical.recorded_low_date)}</p>` : ""}
+      <div class="details-list">${rows.map((item) => {
+        const difference = item.effective_rate - lowest;
+        return `<div class="money-row details-item">
+          <span>${bdi(item.merchant)}<small>${showDate(item.purchased_on)}</small></span>
+          <span class="details-price"><strong>${money(item.effective_rate)}</strong>
+            ${unit && rows.length > 1 ? `<small>${difference
+              ? `${signedMoney(difference)} ${t("aboveLowest")}` : t("lowestPrice")}</small>` : ""}</span>
+          ${item.recorded_low != null && item.recorded_low < item.effective_rate
+            ? `<small class="recorded-low">${t("recordedLow")} · ${money(item.recorded_low)} · ${showDate(item.recorded_low_date)}</small>` : ""}
+        </div>`;
+      }).join("")}</div>`;
+    }).join("")}
+  </section>
+  <h3>${t("history")}</h3><div class="details-list">${history.map((item) => `<div class="money-row details-item">
+    <span>${bdi(item.merchant)}<small>${showDate(item.purchased_on)} · ${quantityText(item)}</small>${printedRate(item)}</span>
+    <span class="details-price"><strong>${money(item.effective_rate)} ${rateUnit(item)}</strong>
+      ${item.discount ? `<small>${t("lineDiscount")} · ${money(item.discount)}</small>` : ""}
+      ${item.quantity_unit && item.rate_change ? `<small>${signedMoney(item.rate_change)} ${t("previousPrice")}</small>` : ""}
+    </span>
+  </div>`).join("")}</div>`;
 }
 
 async function showDetails(button) {
   const isReceipt = Boolean(button.dataset.receipt);
   openEditor(isReceipt ? t("receipts") : t("history"));
+  if (isReceipt) editor.dataset.savedReceipt = "";
   const target = $("details");
   const ticket = Symbol();
   target.ticket = ticket;
   try {
     const result = isReceipt ? await api(`/api/receipts/${button.dataset.receipt}`) :
-      await api(`/api/products/${button.dataset.product}/prices`);
+      await api(`/api/products/${button.dataset.product}/prices?summary=1`);
     if (!editor.open || target.ticket !== ticket) return;
     if (isReceipt) {
+      target.receipt = result;
       $("editor-title").textContent = result.merchant;
-      target.innerHTML = `<div class="money-row"><span>${showDate(result.purchased_on)}</span><strong>${money(result.total)}</strong></div>
-        <p class="receipt-item-count">${icon("box")}${escapeHTML(receiptItemCount(result.items))}</p>
-        ${receiptMetadata(result.metadata ?? {})}
-        <div class="details-list">${result.items.map((item) => `<div class="money-row details-item">
-          <span>${bdi(item.name)}${barcodeText(item)}<small>${quantityText(item)}</small>${printedRate(item)}</span>
-          <span class="details-price"><strong>${money(item.amount - item.discount)}</strong>
-            ${item.discount ? `<small>${t("afterLineDiscount")}</small><small>${t("lineTotal")} · ${money(item.amount)}</small>` : ""}</span>
-        </div>`).join("")}
-        ${result.discount ? `<div class="money-row"><span>${t("discount")}</span><strong>${money(-result.discount)}</strong></div>` : ""}
-        ${result.adjustment ? `<div class="money-row"><span>${t("adjustment")}</span><strong>${money(result.adjustment)}</strong></div>` : ""}</div>`;
+      target.innerHTML = savedReceipt(result);
     } else {
       $("editor-title").textContent = button.dataset.name;
-      target.innerHTML = `<h3>${t("history")}</h3><div class="details-list">${result.map((item) => `<div class="money-row details-item">
-        <span>${bdi(item.merchant)}<small>${showDate(item.purchased_on)} · ${quantityText(item)}</small>${printedRate(item)}</span>
-        <span class="details-price"><strong>${money(Math.round((item.amount - item.discount) / Number(item.quantity)))} ${rateUnit(item)}</strong>
-          ${item.discount ? `<small>${t("afterLineDiscount")}</small>` : ""}</span>
-      </div>`).join("")}</div>`;
+      target.innerHTML = productPrices(result);
     }
     target.hidden = false;
   } catch (error) {
     if (editor.open && target.ticket === ticket) message($("editor-error"), error.message);
   }
 }
+
+function confirmDeletion(receipt) {
+  deletion = receipt ? {
+    path: `/api/receipts/${receipt.id}`, title: "deleteReceipt", help: "deleteReceiptHelp",
+    pending: "deletingReceipt", error: "deleteReceiptFailed", success: "deletedReceipt",
+  } : {
+    path: "/api/settings/data", title: "deleteAllData", help: "deleteAllDataHelp",
+    pending: "deletingAllData", error: "deleteAllDataFailed", success: "deletedAllData", reset: true,
+  };
+  $("delete-title").textContent = t(deletion.title);
+  $("delete-help").textContent = t(deletion.help);
+  $("confirm-delete").textContent = t(deletion.title);
+  const summary = $("delete-summary");
+  summary.hidden = !receipt;
+  summary.innerHTML = receipt ? `${bdi(receipt.merchant)} · ${showDate(receipt.purchased_on)} · ${money(receipt.total)}` : "";
+  message($("delete-error"));
+  deleteDialog.showModal();
+}
+
+$("details").addEventListener("click", (event) => {
+  if (event.target.closest("[data-delete-receipt]") && $("details").receipt) confirmDeletion($("details").receipt);
+});
+$("details").addEventListener("toggle", (event) => {
+  if (event.target.id !== "saved-receipt-metadata" || !event.target.isConnected) return;
+  panelState.savedReceiptDetails = event.target.open;
+  rememberPanelState();
+}, true);
+$("delete-all-data").addEventListener("click", () => confirmDeletion());
+$("cancel-delete").addEventListener("click", () => deleteDialog.close());
+deleteDialog.addEventListener("cancel", (event) => {
+  if ($("confirm-delete").disabled) event.preventDefault();
+});
+deleteDialog.addEventListener("close", () => {
+  if (deleteDialog.open) return;
+  deletion = undefined;
+  $("delete-summary").replaceChildren();
+  message($("delete-error"));
+});
+$("delete-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const request = deletion;
+  const confirm = $("confirm-delete");
+  const cancel = $("cancel-delete");
+  if (!request || confirm.disabled) return;
+  confirm.disabled = cancel.disabled = true;
+  confirm.textContent = t(request.pending);
+  message($("delete-error"));
+  try {
+    const preferences = await api(request.path, {method: "DELETE", headers: postHeaders});
+    deleteDialog.close();
+    if (request.reset) {
+      clearDraft();
+      panelState.comparisonDetail = null;
+      panelState.savedReceiptDetails = false;
+      panelState.trendRange = "6m";
+      try { localStorage.removeItem(dashboardPanelsKey); } catch {}
+      month = localDate().slice(0, 7);
+      receiptMonth = null;
+      comparisonMonth = undefined;
+      applyPreferences(preferences);
+    } else {
+      dismissEditor();
+    }
+    $("page-title").focus({preventScroll: true});
+    showReceiptNotice(request.success);
+    await render();
+  } catch {
+    message($("delete-error"), request.error);
+  } finally {
+    confirm.disabled = cancel.disabled = false;
+    if (deleteDialog.open) {
+      confirm.textContent = t(request.title);
+      confirm.focus();
+    }
+  }
+});
 
 $("language").addEventListener("change", (event) => {
   savePreference("language", event.target.value);
@@ -889,9 +1830,33 @@ $("model-options").addEventListener("change", (event) => {
   if (event.target.name !== "scan-model") return;
   savePreference("scan_model", event.target.value);
 });
+$("price-alert-settings").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = $("price-alert-settings-status");
+  const settings = {
+    increases: form.elements.increases.checked, decreases: form.elements.decreases.checked,
+    threshold: form.elements.threshold.valueAsNumber, min_purchases: form.elements.min_purchases.valueAsNumber,
+  };
+  form.inert = true;
+  message(status);
+  try {
+    await api("/api/price-alerts/settings", {
+      method: "POST", headers: {...postHeaders, "Content-Type": "application/json"}, body: JSON.stringify(settings),
+    });
+    message(status, "alertSettingsSaved");
+  } catch (error) {
+    message(status, error.message);
+  } finally {
+    form.inert = false;
+  }
+});
 $("previous").addEventListener("click", () => shiftMonth(-1));
+$("receipt-all-dates").addEventListener("click", () => selectReceiptMonth(null));
+$("receipt-current-month").addEventListener("click", () => selectReceiptMonth(localDate().slice(0, 7)));
+$("receipt-month-choice").addEventListener("click", (event) => openMonthPicker(event.currentTarget));
 $("next").addEventListener("click", () => shiftMonth(1));
-$("month").addEventListener("click", openMonthPicker);
+$("month").addEventListener("click", (event) => openMonthPicker(event.currentTarget));
 $("close-month-picker").addEventListener("click", () => monthPicker.close());
 $("previous-year").addEventListener("click", () => updatePickerYear(pickerYear - 1));
 $("next-year").addEventListener("click", () => updatePickerYear(pickerYear + 1));
@@ -905,7 +1870,8 @@ $("month-options").addEventListener("click", (event) => {
 });
 $("current-month").addEventListener("click", () => selectMonth(localDate().slice(0, 7)));
 monthPicker.addEventListener("close", () => {
-  if (!$("month-toolbar").hidden) $("month").focus({preventScroll: true});
+  const trigger = monthPickerTrigger && $(monthPickerTrigger.id);
+  if (trigger?.getClientRects().length) trigger.focus({preventScroll: true});
 });
 monthPicker.addEventListener("click", (event) => {
   if (event.target !== monthPicker) return;
@@ -914,8 +1880,97 @@ monthPicker.addEventListener("click", (event) => {
       || event.clientY < bounds.top || event.clientY > bounds.bottom) monthPicker.close();
 });
 $("view").addEventListener("click", (event) => {
+  if (event.target.closest("[data-all-receipts]")) receiptMonth = null;
   const button = event.target.closest("button");
   if (button?.matches("[data-receipt], [data-product]")) showDetails(button);
+  if (button?.id === "comparison-month-choice") openMonthPicker(button);
+  if (button?.id === "edit-budget") openBudgetDialog(button);
+  if (button?.id === "more-price-alerts") void loadPriceAlerts(true);
+  if (button?.id === "read-price-alerts") {
+    button.disabled = true;
+    api("/api/price-alerts/read", {method: "POST", headers: postHeaders})
+      .then(() => loadPriceAlerts())
+      .catch((error) => button.isConnected && message($("price-alert-list-error"), error.message))
+      .finally(() => { button.disabled = false; });
+  }
+});
+$("view").addEventListener("change", (event) => {
+  if (event.target.id === "spending-trend-range") void changeSpendingRange(event.target);
+});
+budgetDialog.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (button?.matches("#close-budget-dialog, #cancel-budget-dialog")) budgetDialog.close();
+  if (button?.hasAttribute("data-remove-budget")) {
+    button.closest("[data-budget-category]").remove();
+    updateBudgetCategoryPicker();
+    $("budget-category-select").focus();
+  }
+});
+function updateBudgetCategoryPicker() {
+  const active = new Set([...$("budget-category-fields").children].map((row) => row.dataset.budgetCategory));
+  $("budget-category-picker").hidden = active.size === categoryKeys.length;
+  $("budget-category-select").innerHTML = availableBudgetCategories(active);
+}
+budgetDialog.addEventListener("change", (event) => {
+  const select = event.target;
+  if (select.id !== "budget-category-select" || !categoryKeys.includes(select.value)) return;
+  const category = select.value;
+  $("budget-category-fields").insertAdjacentHTML("beforeend", budgetCategoryField(category));
+  updateBudgetCategoryPicker();
+  $("budget-form").elements.namedItem(category).focus();
+});
+$("view").addEventListener("toggle", (event) => {
+  const panel = event.target;
+  if (!panel.isConnected || !panel.hasAttribute("data-comparison-detail")) return;
+  panelState.comparisonDetail = panel.parentElement.querySelector("details[open]")?.dataset.comparisonDetail ?? null;
+  rememberPanelState();
+}, true);
+budgetDialog.addEventListener("cancel", (event) => {
+  if ($("save-budgets").disabled) event.preventDefault();
+});
+budgetDialog.addEventListener("close", () => {
+  if (budgetDialog.open) return;
+  $("budget-fields").replaceChildren();
+  message($("budget-error"));
+});
+$("budget-form").addEventListener("submit", async (event) => {
+  const form = event.target;
+  event.preventDefault();
+  const save = $("save-budgets");
+  const close = $("close-budget-dialog");
+  const cancel = $("cancel-budget-dialog");
+  if (!budgetDialog.open || save.disabled) return;
+  const changes = Object.fromEntries([...form.querySelectorAll("input")]
+    .filter((field) => field.value !== field.defaultValue).map((field) => [field.name, field.value || null]));
+  for (const category of form.dataset.savedCategories.split(",").filter(Boolean)) {
+    if (!form.elements.namedItem(category)) changes[category] = null;
+  }
+  const selectedMonth = form.dataset.month;
+  save.disabled = close.disabled = cancel.disabled = true;
+  save.textContent = t("savingBudgets");
+  $("budget-fields").inert = true;
+  message($("budget-error"));
+  try {
+    const budgets = await api(`/api/budgets?month=${encodeURIComponent(selectedMonth)}`, {
+      method: "POST", headers: {...postHeaders, "Content-Type": "application/json"}, body: JSON.stringify(changes),
+    });
+    const trigger = $("edit-budget");
+    if (trigger?.dataset.month === selectedMonth) {
+      trigger.budgets = budgets;
+      trigger.textContent = t(budgets.length ? "editBudgets" : "setBudgets");
+      $("budget-progress").innerHTML = budgetProgress(budgets);
+      message($("budget-status"), "budgetsSaved");
+    }
+    budgetDialog.close();
+  } catch (error) {
+    const status = $("budget-error");
+    message(status, error.message);
+    status.focus();
+  } finally {
+    save.disabled = close.disabled = cancel.disabled = false;
+    save.textContent = t("saveBudgets");
+    $("budget-fields").inert = false;
+  }
 });
 $("add").addEventListener("click", openCapture);
 $("close").addEventListener("click", dismissEditor);
@@ -925,8 +1980,15 @@ editor.addEventListener("cancel", (event) => {
 });
 editor.addEventListener("close", resetEditor);
 $("manual").addEventListener("click", () => { message($("editor-error")); openReview(); });
-$("camera").addEventListener("change", (event) => scanFile(event.target));
-$("upload").addEventListener("change", (event) => scanFile(event.target));
+$("camera").addEventListener("change", (event) => scanReceipt({file: event.target.files[0]}));
+$("upload").addEventListener("change", (event) => scanReceipt({file: event.target.files[0]}));
+$("import-file").addEventListener("change", (event) => scanReceipt({file: event.target.files[0], importing: true}));
+$("email-import").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const emailText = $("email-body").value.trim();
+  if (emailText) void scanReceipt({emailText, importing: true});
+  else message($("editor-error"), "invalid_email_import");
+});
 $("photo-preview").addEventListener("load", () => {
   if (!photoURL || !editor.open) return;
   $("photo-stage").hidden = false;
@@ -953,8 +2015,7 @@ $("add-item").addEventListener("click", () => {
   const row = addItem();
   row.classList.add("new-row");
   row.querySelector('[data-field="name"]').focus();
-  validateTotal();
-  rememberDraft();
+  refreshReceiptReview();
 });
 $("items").addEventListener("click", (event) => {
   const remove = event.target.closest("[data-remove]");
@@ -963,8 +2024,7 @@ $("items").addEventListener("click", (event) => {
   const neighbor = row.nextElementSibling || row.previousElementSibling;
   row.remove();
   (neighbor?.querySelector("[data-remove]") || $("add-item")).focus();
-  validateTotal();
-  rememberDraft();
+  refreshReceiptReview();
 });
 $("add-payment").addEventListener("click", () => {
   if ($("payments").children.length >= maxPayments) return;
@@ -983,15 +2043,9 @@ $("payments").addEventListener("click", (event) => {
   (neighbor?.querySelector("[data-remove-payment]") || $("add-payment")).focus();
   rememberDraft();
 });
-$("review").addEventListener("input", () => {
-  validateTotal();
-  rememberDraft();
-});
-$("review").addEventListener("invalid", (event) => {
-  const panel = event.target.closest(".receipt-fields");
-  if (panel) panel.open = true;
-}, true);
+$("review").addEventListener("input", refreshReceiptReview);
 $("review").addEventListener("submit", submit);
+$("save-import-anyway").addEventListener("click", (event) => submit(event, true));
 window.addEventListener("hashchange", render);
 try {
   applyPreferences(await api("/api/settings"));

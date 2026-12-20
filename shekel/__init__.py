@@ -6,7 +6,7 @@ from pathlib import Path
 import click
 from flask import Flask, jsonify, request, send_from_directory
 
-from . import ocr, storage
+from . import analytics, ocr, receipt_import, storage
 
 PREFERENCE_OPTIONS = {"language": ("en", "he"), "theme": ("light", "dark"), "scan_model": tuple(ocr.SCAN_MODELS)}
 DEFAULT_PREFERENCES = {name: values[0] for name, values in PREFERENCE_OPTIONS.items()}
@@ -25,7 +25,7 @@ def create_app(config=None):
 
     @app.before_request
     def require_request_header():
-        if request.method == "POST" and request.headers.get("X-Shekel-Request") != "1":
+        if request.method in ("POST", "DELETE") and request.headers.get("X-Shekel-Request") != "1":
             return jsonify(error="invalid_request"), 403
         return None
 
@@ -64,7 +64,13 @@ def create_app(config=None):
                 value not in PREFERENCE_OPTIONS.get(name, ()) for name, value in changes.items()
             ):
                 return jsonify(error="invalid_settings"), 422
-        return jsonify({**DEFAULT_PREFERENCES, **storage.preferences(app.config["DATABASE"], changes)})
+        saved = storage.preferences(app.config["DATABASE"], changes)
+        return jsonify({name: saved.get(name, default) for name, default in DEFAULT_PREFERENCES.items()})
+
+    @app.delete("/api/settings/data")
+    def delete_all_data():
+        storage.delete_all_data(app.config["DATABASE"])
+        return jsonify(DEFAULT_PREFERENCES)
 
     @app.get("/api/scan/models")
     def scan_models():
@@ -74,10 +80,13 @@ def create_app(config=None):
         ], default=ocr.MistralReceiptProvider.model)
 
     @app.post("/api/scan")
+    @app.post("/api/import-receipt")
     def scan():
-        image = request.files.get("receipt")
-        if not image:
-            return jsonify(error="image_format"), 400
+        upload = request.files.get("receipt")
+        importing = request.path == "/api/import-receipt"
+        email_text = request.form.get("email_text")
+        if (not importing and not upload) or (importing and bool(upload) == bool(email_text)):
+            return jsonify(error="invalid_import" if importing else "image_format"), 400
         model = request.form.get("model")
         if model is None:
             model = storage.preferences(app.config["DATABASE"]).get("scan_model", DEFAULT_PREFERENCES["scan_model"])
@@ -86,7 +95,8 @@ def create_app(config=None):
         provider_factory = (app.config["OCR_PROVIDER"] if model == ocr.MistralReceiptProvider.model
                             else partial(ocr.GeminiReceiptProvider, model))
         try:
-            draft = ocr.scan(image.read(), provider_factory)
+            draft = (receipt_import.extract(upload, email_text, provider_factory) if importing
+                     else ocr.scan(upload.read(), provider_factory))
         except ocr.ScanUnavailable as error:
             return jsonify(error=str(error)), 503
         except ocr.ScanError as error:
@@ -104,12 +114,57 @@ def create_app(config=None):
     @app.get("/api/journal")
     def journal():
         month = request.args.get("month", date.today().isoformat()[:7])
+        compare = request.args.get("compare")
+        trend_range = request.args.get("range", "6m")
         try:
-            if len(month) != 7 or date.fromisoformat(month + "-01").isoformat()[:7] != month:
-                raise ValueError
+            analytics.validate_month(month)
+            if compare is not None:
+                analytics.validate_month(compare)
         except ValueError:
             return jsonify(error="invalid_date"), 400
+        if trend_range not in analytics.TREND_RANGES:
+            return jsonify(error="invalid_trend_range"), 400
+        if compare is not None:
+            return jsonify(analytics.overview(app.config["DATABASE"], month, compare, trend_range))
         return jsonify(storage.journal(app.config["DATABASE"], month))
+
+    @app.get("/api/spending-trend")
+    def spending_trend():
+        month = request.args.get("month", date.today().isoformat()[:7])
+        trend_range = request.args.get("range", "6m")
+        try:
+            analytics.validate_month(month)
+        except ValueError:
+            return jsonify(error="invalid_date"), 400
+        if trend_range not in analytics.TREND_RANGES:
+            return jsonify(error="invalid_trend_range"), 400
+        return jsonify(analytics.spending_trend(app.config["DATABASE"], month, trend_range))
+
+    @app.route("/api/budgets", methods=["GET", "POST"])
+    def monthly_budgets():
+        try:
+            month = analytics.validate_month(request.args.get("month"))
+        except ValueError:
+            return jsonify(error="invalid_date"), 400
+        changes = None
+        if request.method == "POST":
+            changes = request.get_json(silent=True)
+            if not isinstance(changes, dict):
+                return jsonify(error="invalid_budget"), 422
+        try:
+            return jsonify(analytics.budgets(app.config["DATABASE"], month, changes))
+        except storage.ValidationError as error:
+            return jsonify(error=str(error)), 422
+
+    @app.get("/api/receipts")
+    def list_receipts():
+        month = request.args.get("month")
+        if month is not None:
+            try:
+                analytics.validate_month(month)
+            except ValueError:
+                return jsonify(error="invalid_date"), 400
+        return jsonify(storage.receipts(app.config["DATABASE"], month))
 
     @app.post("/api/receipts")
     def save_receipt():
@@ -117,6 +172,8 @@ def create_app(config=None):
             return jsonify(error="invalid_request"), 415
         try:
             receipt = storage.save(app.config["DATABASE"], request.get_json(silent=True))
+        except storage.DuplicateImport as error:
+            return jsonify(error="duplicate_import", matches=error.matches), 409
         except storage.ValidationError as error:
             return jsonify(error=str(error)), 422
         return jsonify(id=receipt), 201
@@ -126,13 +183,35 @@ def create_app(config=None):
         receipt = storage.detail(app.config["DATABASE"], receipt_id)
         return jsonify(receipt) if receipt else (jsonify(error="not_found"), 404)
 
+    @app.delete("/api/receipts/<int:receipt_id>")
+    def delete_receipt(receipt_id):
+        storage.delete_receipt(app.config["DATABASE"], receipt_id)
+        return "", 204
+
     @app.get("/api/products")
     def products():
-        return jsonify(storage.products(app.config["DATABASE"], request.args.get("q", "")[:160]))
+        return jsonify(storage.products(app.config["DATABASE"], request.args.get("q", "")[:160],
+                                        comparable=request.args.get("compare") == "1"))
 
     @app.get("/api/products/<int:product_id>/prices")
     def prices(product_id):
-        return jsonify(storage.prices(app.config["DATABASE"], product_id))
+        return jsonify(storage.prices(app.config["DATABASE"], product_id, summary=request.args.get("summary") == "1"))
+
+    @app.get("/api/price-alerts")
+    def price_alerts():
+        return jsonify(storage.price_alerts(app.config["DATABASE"]))
+
+    @app.post("/api/price-alerts/settings")
+    def price_alert_settings():
+        try:
+            return jsonify(storage.alert_settings(app.config["DATABASE"], request.get_json(silent=True)))
+        except storage.ValidationError as error:
+            return jsonify(error=str(error)), 422
+
+    @app.post("/api/price-alerts/read")
+    def read_price_alerts():
+        storage.mark_price_alerts_read(app.config["DATABASE"])
+        return "", 204
 
     @app.cli.command("backup")
     @click.argument("destination", type=click.Path(path_type=Path))
