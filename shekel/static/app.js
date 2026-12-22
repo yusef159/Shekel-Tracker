@@ -66,6 +66,8 @@ const en = {
   viewPhoto: "View full photo", receiptPhoto: "Receipt photo", actualSize: "Actual size", fitPhoto: "Fit to screen",
   scanHint: "Reading the items, prices, and totals. This can take a moment.",
   savingReceipt: "Saving receipt…", savedReceipt: "Receipt saved",
+  editReceipt: "Edit receipt", saveChanges: "Save changes", updatedReceipt: "Receipt updated",
+  not_found: "This receipt is no longer available.",
   cancel: "Cancel", deleteReceipt: "Delete receipt", deletingReceipt: "Deleting receipt…",
   deleteReceiptHelp: "This permanently removes the receipt and its items from your tracker.",
   deleteReceiptFailed: "The receipt could not be deleted. Try again.", deletedReceipt: "Receipt deleted",
@@ -196,6 +198,8 @@ const he = {
   viewPhoto: "צפייה בתמונה המלאה", receiptPhoto: "תמונת הקבלה", actualSize: "גודל מקורי", fitPhoto: "התאמה למסך",
   scanHint: "השירות קורא את הפריטים, המחירים והסכומים. זה עשוי לקחת רגע.",
   savingReceipt: "הקבלה נשמרת…", savedReceipt: "הקבלה נשמרה",
+  editReceipt: "עריכת קבלה", saveChanges: "שמירת שינויים", updatedReceipt: "הקבלה עודכנה",
+  not_found: "הקבלה הזו אינה זמינה עוד.",
   cancel: "ביטול", deleteReceipt: "מחיקת קבלה", deletingReceipt: "הקבלה נמחקת…",
   deleteReceiptHelp: "פעולה זו תמחק לצמיתות את הקבלה ואת הפריטים שלה מהמעקב.",
   deleteReceiptFailed: "לא ניתן היה למחוק את הקבלה. כדאי לנסות שוב.", deletedReceipt: "הקבלה נמחקה",
@@ -1175,6 +1179,9 @@ function resetEditor() {
   $("details").ticket = undefined;
   $("details").receipt = undefined;
   delete editor.dataset.savedReceipt;
+  delete editor.dataset.editReceipt;
+  $("save-label").dataset.t = "save";
+  $("save-label").textContent = t("save");
   requestId = undefined;
   importFingerprint = undefined;
   clearImportConfirmation();
@@ -1225,6 +1232,7 @@ function addItem(item = {}) {
   row.className = "item";
   const unitGroup = `item-unit-${nextUnitGroup++}`;
   const byWeight = item.quantity_unit === "kg";
+  const byPiece = !byWeight && !(editor.dataset.editReceipt && item.quantity_unit === null);
   const option = (key) => `<option value="${key}" ${key === item.category ? "selected" : ""}>${t(key)}</option>`;
   row.innerHTML = `<div>
       <label class="item-name"><span>${t("name")}</span><span class="item-name-control">
@@ -1238,7 +1246,7 @@ function addItem(item = {}) {
       <div class="item-unit">
         <span id="${unitGroup}-label">${t("quantityUnit")}</span>
         <div class="settings-toggle" role="radiogroup" aria-labelledby="${unitGroup}-label">
-          <label><input type="radio" name="${unitGroup}" data-field="quantity_unit" value="piece" aria-label="${t("pieces")}" ${byWeight ? "" : "checked"}><span aria-hidden="true">${t("pieceShort")}</span></label>
+          <label><input type="radio" name="${unitGroup}" data-field="quantity_unit" value="piece" aria-label="${t("pieces")}" ${byPiece ? "checked" : ""}><span aria-hidden="true">${t("pieceShort")}</span></label>
           <label><input type="radio" name="${unitGroup}" data-field="quantity_unit" value="kg" aria-label="${t("kilograms")}" ${byWeight ? "checked" : ""}><span aria-hidden="true">${t("kgShort")}</span></label>
         </div>
       </div>
@@ -1283,7 +1291,7 @@ function addItem(item = {}) {
   });
   updateFinalPrice();
   const updateUnit = () => {
-    const byWeight = row.querySelector('[data-field="quantity_unit"]:checked').value === "kg";
+    const byWeight = row.querySelector('[data-field="quantity_unit"]:checked')?.value === "kg";
     if (byWeight && defaultedQuantity) {
       quantity.value = "";
       defaultedQuantity = false;
@@ -1327,6 +1335,8 @@ function fillReceiptMetadata(metadata) {
 }
 
 function openReview(draft = {}, notice = "", restoring = false) {
+  if (draft.receiptId) editor.dataset.editReceipt = draft.receiptId;
+  const editing = Boolean(draft.receiptId);
   requestId = draft.requestId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
     (byte) => byte.toString(16).padStart(2, "0")).join("");
   reviewNotice = notice;
@@ -1334,13 +1344,17 @@ function openReview(draft = {}, notice = "", restoring = false) {
   $("capture-options").hidden = true;
   $("review-photo").append($("photo-stage"));
   $("review").hidden = false;
-  $("editor-title").textContent = t("review");
+  $("editor-title").textContent = t(editing ? "editReceipt" : "review");
+  $("save-label").dataset.t = editing ? "saveChanges" : "save";
+  $("save-label").textContent = t($("save-label").dataset.t);
   $("merchant").value = draft.merchant ?? "";
   $("date").value = draft.date ?? localDate();
   $("total").value = draft.total ?? "";
   $("discount").value = draft.discount ?? 0;
   fillReceiptMetadata(draft.metadata ?? {});
-  (restoring || draft.items?.length ? draft.items : [undefined]).slice(0, 300).forEach(addItem);
+  for (const item of (restoring || draft.items?.length ? draft.items : [undefined]).slice(0, 300)) {
+    addItem(editing && item ? {...item, quantity_unit: item.quantity_unit ?? null} : item);
+  }
   message($("scan-status"));
   message($("review-status"), reviewNotice);
   validateTotal();
@@ -1371,7 +1385,8 @@ function rememberDraft() {
   const draft = collect();
   if (importConfirmation && importConfirmation.draft !== JSON.stringify(draft)) clearImportConfirmation();
   try {
-    sessionStorage.setItem(draftKey, JSON.stringify({...draft, reviewNotice}));
+    const receiptId = Number(editor.dataset.editReceipt) || undefined;
+    sessionStorage.setItem(draftKey, JSON.stringify({...draft, receiptId, reviewNotice}));
   } catch {}
 }
 
@@ -1400,12 +1415,13 @@ function restoreDraft() {
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch {}
   if (!draft || !/^[a-f0-9]{32}$/.test(draft.requestId) || !Array.isArray(draft.items)
+      || (draft.receiptId !== undefined && (!Number.isSafeInteger(draft.receiptId) || draft.receiptId <= 0))
       || draft.items.some((item) => !item || typeof item !== "object")) return;
   openEditor(t("review"));
   const notices = ["partialScan", "unverifiedItems", "verificationUnavailable"];
   openReview(draft, notices.includes(draft.reviewNotice) ? draft.reviewNotice : "", true);
   try {
-    const preview = sessionStorage.getItem(previewKey);
+    const preview = draft.receiptId ? null : sessionStorage.getItem(previewKey);
     if (preview) {
       const bytes = Uint8Array.from(atob(preview), (character) => character.charCodeAt(0));
       photoURL = URL.createObjectURL(new Blob([bytes], {type: "image/jpeg"}));
@@ -1583,6 +1599,7 @@ async function submit(event, acceptImport = false) {
   message($("editor-error"));
   if (!validateReceiptFields(true)) return;
   const draft = collect();
+  const receiptId = editor.dataset.editReceipt;
   if (acceptImport) {
     if (importConfirmation?.draft !== JSON.stringify(draft)) return;
     draft.confirmedImportMatches = importConfirmation.ids;
@@ -1594,11 +1611,17 @@ async function submit(event, acceptImport = false) {
   $("close").disabled = true;
   $("review").inert = true;
   try {
-    const saved = await api("/api/receipts", {method: "POST", headers: {...postHeaders, "Content-Type": "application/json"}, body: JSON.stringify(draft)});
+    const path = receiptId ? `/api/receipts/${receiptId}` : "/api/receipts";
+    const saved = await api(path, {
+      method: receiptId ? "PUT" : "POST",
+      headers: {...postHeaders, "Content-Type": "application/json"},
+      body: JSON.stringify(draft),
+    });
     dismissEditor();
     const savedMonth = draft.date.slice(0, 7);
     if (["#receipts", "#products"].includes(location.hash) && savedMonth !== receiptMonth) receiptMonth = null;
-    void showSaveNotice(savedMonth, saved.id);
+    if (receiptId) showReceiptNotice("updatedReceipt");
+    else void showSaveNotice(savedMonth, saved.id);
     if (location.hash === "#products") location.hash = "#receipts";
     else render();
   } catch (error) {
@@ -1615,7 +1638,7 @@ async function submit(event, acceptImport = false) {
     saving = false;
     $("save").disabled = false;
     delete $("save").dataset.saving;
-    $("save-label").textContent = t("save");
+    $("save-label").textContent = t($("save-label").dataset.t);
     $("close").disabled = false;
     $("review").inert = false;
     if (!$("import-duplicate").hidden) $("import-duplicate").focus();
@@ -1676,6 +1699,7 @@ function savedReceipt(receipt) {
     </section>
     ${receiptMetadata(metadata)}
     <div class="saved-receipt-actions">
+      <button type="button" class="button primary" data-edit-receipt>${t("editReceipt")}</button>
       <button type="button" class="link-button delete-receipt-trigger" data-delete-receipt aria-haspopup="dialog">
         <i class="trash-icon" aria-hidden="true"></i>${t("deleteReceipt")}
       </button>
@@ -1764,8 +1788,37 @@ function confirmDeletion(receipt) {
   deleteDialog.showModal();
 }
 
+function editSavedReceipt(receipt) {
+  const decimalMoney = (value) => value == null ? "" : (value / 100).toFixed(2);
+  const metadata = Object.fromEntries(Object.entries(receipt.metadata ?? {}).map(([key, value]) => [
+    key, typeof value === "number" ? decimalMoney(value) : value,
+  ]));
+  if (metadata.payments) {
+    metadata.payments = metadata.payments.map((payment) => ({...payment, amount: decimalMoney(payment.amount)}));
+  }
+  openEditor(t("editReceipt"));
+  openReview({
+    receiptId: receipt.id,
+    merchant: receipt.merchant,
+    date: receipt.purchased_on,
+    total: decimalMoney(receipt.total),
+    discount: decimalMoney(receipt.discount),
+    metadata,
+    items: receipt.items.map((item) => ({
+      ...item,
+      amount: decimalMoney(item.amount),
+      discount: decimalMoney(item.discount),
+      unit_price: decimalMoney(item.unit_price),
+    })),
+  });
+  $("merchant").focus();
+}
+
 $("details").addEventListener("click", (event) => {
-  if (event.target.closest("[data-delete-receipt]") && $("details").receipt) confirmDeletion($("details").receipt);
+  const receipt = $("details").receipt;
+  if (!receipt) return;
+  if (event.target.closest("[data-edit-receipt]")) editSavedReceipt(receipt);
+  if (event.target.closest("[data-delete-receipt]")) confirmDeletion(receipt);
 });
 $("details").addEventListener("toggle", (event) => {
   if (event.target.id !== "saved-receipt-metadata" || !event.target.isConnected) return;

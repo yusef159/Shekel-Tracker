@@ -431,15 +431,17 @@ def mark_price_alerts_read(path):
         db.execute("UPDATE price_alerts SET is_read=1 WHERE is_read=0")
 
 
-def _record_price_alerts(db, receipt_id, merchant_key, purchased_on):
+def _record_price_alerts(db, receipt_id, merchant_key, purchased_on, products=None):
     settings = _alert_settings(db)
     if not (settings["increases"] or settings["decreases"]):
         return
     start = date.fromordinal(max(1, date.fromisoformat(purchased_on).toordinal() - 89)).isoformat()
-    for product_id, unit in db.execute(
-        "SELECT DISTINCT product_id,quantity_unit FROM items WHERE receipt_id=? AND quantity_unit IS NOT NULL",
-        (receipt_id,),
-    ):
+    if products is None:
+        products = db.execute(
+            "SELECT DISTINCT product_id,quantity_unit FROM items WHERE receipt_id=? AND quantity_unit IS NOT NULL",
+            (receipt_id,),
+        )
+    for product_id, unit in products:
         recent = db.execute(
             """SELECT r.id,CAST(ROUND(SUM(i.amount-i.discount)/SUM(CAST(i.quantity AS REAL))) AS INTEGER) AS rate
             FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
@@ -459,14 +461,25 @@ def _record_price_alerts(db, receipt_id, merchant_key, purchased_on):
             )
 
 
-def save(path, draft):
+def _receipt_prices(db, receipt):
+    return {
+        (row["product_id"], row["quantity_unit"]): (row["net"], row["quantity"])
+        for row in db.execute(
+            """SELECT product_id,quantity_unit,SUM(amount-discount) AS net,SUM(CAST(quantity AS REAL)) AS quantity
+            FROM items WHERE receipt_id=? AND quantity_unit IS NOT NULL GROUP BY product_id,quantity_unit""",
+            (receipt,),
+        )
+    }
+
+
+def save(path, draft, *, receipt_id=None):
     if not isinstance(draft, dict):
         raise ValidationError("invalid_receipt")
-    request_id = draft.get("requestId")
+    request_id = draft.get("requestId") if receipt_id is None else None
     if request_id is not None and (not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)):
         raise ValidationError("invalid_receipt")
-    imported = draft.get("importFingerprint")
-    confirmed = draft.get("confirmedImportMatches", [])
+    imported = draft.get("importFingerprint") if receipt_id is None else None
+    confirmed = draft.get("confirmedImportMatches", []) if receipt_id is None else []
     if imported is not None and (not isinstance(imported, str) or not re.fullmatch(r"[a-f0-9]{64}", imported)):
         raise ValidationError("invalid_import")
     if not isinstance(confirmed, list) or any(type(candidate) is not int or candidate <= 0 for candidate in confirmed):
@@ -537,28 +550,71 @@ def save(path, draft):
             matches = _import_matches(db, imported, merchant_key, purchased_on, total, discount, metadata, items)
             if any(match["id"] not in confirmed for match in matches):
                 raise DuplicateImport(matches)
-        # A stale receipt link must never point to a different receipt after deletion.
-        receipt = db.execute("UPDATE receipt_sequence SET last_id=last_id+1 RETURNING last_id").fetchone()[0]
-        db.execute(
-            "INSERT INTO receipts(id,merchant,merchant_key,purchased_on,total,discount,adjustment) VALUES(?,?,?,?,?,?,?)",
-            (receipt, merchant, merchant_key, purchased_on, total, discount, adjustment),
-        )
+        old_items = []
+        if receipt_id is None:
+            # A stale receipt link must never point to a different receipt after deletion.
+            receipt = db.execute("UPDATE receipt_sequence SET last_id=last_id+1 RETURNING last_id").fetchone()[0]
+            db.execute(
+                "INSERT INTO receipts(id,merchant,merchant_key,purchased_on,total,discount,adjustment) VALUES(?,?,?,?,?,?,?)",
+                (receipt, merchant, merchant_key, purchased_on, total, discount, adjustment),
+            )
+        else:
+            receipt = receipt_id
+            previous = db.execute("SELECT merchant_key,purchased_on FROM receipts WHERE id=?", (receipt,)).fetchone()
+            if previous is None:
+                return None
+            old_items = db.execute("SELECT id,product_id FROM items WHERE receipt_id=? ORDER BY id", (receipt,)).fetchall()
+            old_prices = _receipt_prices(db, receipt)
+            db.execute(
+                "UPDATE receipts SET merchant=?,merchant_key=?,purchased_on=?,total=?,discount=?,adjustment=? WHERE id=?",
+                (merchant, merchant_key, purchased_on, total, discount, adjustment, receipt),
+            )
+            db.execute("DELETE FROM items WHERE receipt_id=?", (receipt,))
+            db.execute("DELETE FROM receipt_metadata WHERE receipt_id=?", (receipt,))
         if metadata:
             db.execute("INSERT INTO receipt_metadata(receipt_id,data) VALUES(?,?)", (receipt, json.dumps(metadata)))
         if imported:
             db.execute("INSERT INTO receipt_imports(receipt_id,fingerprint) VALUES(?,?)", (receipt, imported))
-        for name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode in items:
+        affected_products = {row["product_id"] for row in old_items}
+        for index, (name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode) in enumerate(items):
             product_id, category = resolve_product(db, name, category, quantity_unit, barcode, merchant_key)
+            affected_products.add(product_id)
+            item_id = old_items[index]["id"] if index < len(old_items) else None
             db.execute(
-                """INSERT INTO items(receipt_id,product_id,name,category,quantity,amount,discount,quantity_unit,unit_price,barcode)
-                VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                (receipt, product_id, name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode),
+                """INSERT INTO items(id,receipt_id,product_id,name,category,quantity,amount,discount,quantity_unit,unit_price,barcode)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (item_id, receipt, product_id, name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode),
             )
         if request_id:
             db.execute("INSERT INTO save_requests(request_id,fingerprint,receipt_id) VALUES(?,?,?)",
                        (request_id, fingerprint, receipt))
-        _record_price_alerts(db, receipt, merchant_key, purchased_on)
+        if receipt_id is None:
+            _record_price_alerts(db, receipt, merchant_key, purchased_on)
+        else:
+            new_prices = _receipt_prices(db, receipt)
+            same_trip = tuple(previous) == (merchant_key, purchased_on)
+            changed_prices = {key for key in old_prices.keys() | new_prices.keys()
+                              if not same_trip or old_prices.get(key) != new_prices.get(key)}
+            for product_id, unit in changed_prices:
+                db.execute(
+                    """DELETE FROM price_alerts WHERE product_id=? AND quantity_unit=?
+                    AND (receipt_id=? OR previous_receipt_id=?)""", (product_id, unit, receipt, receipt),
+                )
+            _refresh_products(db, affected_products)
+            _record_price_alerts(db, receipt, merchant_key, purchased_on, sorted(changed_prices & new_prices.keys()))
     return receipt
+
+
+def _refresh_products(db, products):
+    for product_id in products:
+        first = db.execute("SELECT name FROM items WHERE product_id=? ORDER BY id LIMIT 1", (product_id,)).fetchone()
+        if first is None:
+            db.execute("DELETE FROM products WHERE id=?", (product_id,))
+        else:
+            latest = db.execute("SELECT category FROM items WHERE product_id=? ORDER BY id DESC LIMIT 1",
+                                (product_id,)).fetchone()
+            db.execute("UPDATE products SET name=?,category=? WHERE id=?",
+                       (first["name"], latest["category"], product_id))
 
 
 def delete_receipt(path, receipt_id):
@@ -569,16 +625,7 @@ def delete_receipt(path, receipt_id):
         db.execute("DELETE FROM receipt_metadata WHERE receipt_id=?", (receipt_id,))
         db.execute("DELETE FROM save_requests WHERE receipt_id=?", (receipt_id,))
         db.execute("DELETE FROM receipts WHERE id=?", (receipt_id,))
-        for product in products:
-            product_id = product["product_id"]
-            first = db.execute("SELECT name FROM items WHERE product_id=? ORDER BY id LIMIT 1", (product_id,)).fetchone()
-            if first is None:
-                db.execute("DELETE FROM products WHERE id=?", (product_id,))
-            else:
-                latest = db.execute("SELECT category FROM items WHERE product_id=? ORDER BY id DESC LIMIT 1",
-                                    (product_id,)).fetchone()
-                db.execute("UPDATE products SET name=?,category=? WHERE id=?",
-                           (first["name"], latest["category"], product_id))
+        _refresh_products(db, (product["product_id"] for product in products))
 
 
 def delete_all_data(path):

@@ -57,6 +57,36 @@ class TrackerTests(unittest.TestCase):
     def save(self, draft):
         return self.client.post("/api/receipts", json=draft, headers=self.headers)
 
+    def test_edit_saved_receipt_updates_detail_and_spending_in_place(self):
+        draft = self.draft()
+        draft.update(requestId="a" * 32, importFingerprint="b" * 64, metadata={"receipt_number": "001"})
+        receipt_id = self.save(draft).json["id"]
+        path = f"/api/receipts/{receipt_id}"
+        edited = {
+            "merchant": "Updated market", "date": "2026-06-03", "total": "8.50",
+            "metadata": {"payments": [{"method": "cash", "amount": "8.50"}]},
+            "items": [{"name": "Apples", "quantity": "1", "amount": "8.50", "category": "produce"}],
+        }
+        before = self.client.get(path).json
+        self.assertEqual(self.client.put(path, json=edited).status_code, 403)
+        self.assertEqual(self.client.put(path, json={**edited, "items": []}, headers=self.headers).status_code, 422)
+        self.assertEqual(self.client.get(path).json, before)
+        for _ in range(2):
+            response = self.client.put(path, json=edited, headers=self.headers)
+            self.assertEqual((response.status_code, response.json), (200, {"id": receipt_id}))
+        self.assertEqual(self.save(draft).json["id"], receipt_id)
+        self.assertEqual(self.save({**draft, "requestId": "c" * 32}).status_code, 409)
+        updated = self.client.get(path).json
+        self.assertEqual((updated["merchant"], updated["purchased_on"], updated["total"]), ("Updated market", "2026-06-03", 850))
+        self.assertEqual(updated["metadata"], {"payments": [{"method": "cash", "amount": 850}]})
+        self.assertEqual([item["name"] for item in updated["items"]], ["Apples"])
+        self.assertEqual([product["name"] for product in self.client.get("/api/products").json], ["Apples"])
+        self.assertEqual([receipt["id"] for receipt in self.client.get("/api/receipts").json], [receipt_id])
+        self.assertEqual(self.client.get("/api/journal?month=2026-05").json["total"], 0)
+        self.assertEqual(self.client.get("/api/journal?month=2026-06").json["total"], 850)
+        self.client.delete(path, headers=self.headers)
+        self.assertEqual(self.client.put(path, json=edited, headers=self.headers).status_code, 404)
+
     def test_hebrew_fixture_validates_saves_and_aggregates(self):
         draft = self.draft()
         self.assertEqual((draft["merchant"], draft["date"], draft["total"]), ("שופרסל דיל", "2026-05-21", "14.90"))

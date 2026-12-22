@@ -413,7 +413,7 @@ time[dir="ltr"] { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 .saved-receipt-meta-groups dl { display: grid; gap: 6px; margin: 0; font-size: .8rem; }
 .saved-receipt-meta-groups dt { color: var(--muted); font-size: .74rem; }
 .saved-receipt-meta-groups dd { margin: 0; overflow-wrap: anywhere; }
-.saved-receipt-actions { border-block-start: 1px solid var(--border); }
+.saved-receipt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding-block-start: 12px; border-block-start: 1px solid var(--border); }
 .editable-barcode { margin-block-start: 8px; }
 .editable-barcode input { font-variant-numeric: tabular-nums; }
 .budget-heading { align-items: center; flex-wrap: wrap; gap: 8px; }

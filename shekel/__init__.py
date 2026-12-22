@@ -25,7 +25,7 @@ def create_app(config=None):
 
     @app.before_request
     def require_request_header():
-        if request.method in ("POST", "DELETE") and request.headers.get("X-Shekel-Request") != "1":
+        if request.method in ("POST", "PUT", "DELETE") and request.headers.get("X-Shekel-Request") != "1":
             return jsonify(error="invalid_request"), 403
         return None
 
@@ -167,16 +167,19 @@ def create_app(config=None):
         return jsonify(storage.receipts(app.config["DATABASE"], month))
 
     @app.post("/api/receipts")
-    def save_receipt():
+    @app.put("/api/receipts/<int:receipt_id>")
+    def save_receipt(receipt_id=None):
         if not request.is_json:
             return jsonify(error="invalid_request"), 415
         try:
-            receipt = storage.save(app.config["DATABASE"], request.get_json(silent=True))
+            receipt = storage.save(app.config["DATABASE"], request.get_json(silent=True), receipt_id=receipt_id)
         except storage.DuplicateImport as error:
             return jsonify(error="duplicate_import", matches=error.matches), 409
         except storage.ValidationError as error:
             return jsonify(error=str(error)), 422
-        return jsonify(id=receipt), 201
+        if receipt is None:
+            return jsonify(error="not_found"), 404
+        return jsonify(id=receipt), 201 if receipt_id is None else 200
 
     @app.get("/api/receipts/<int:receipt_id>")
     def get_receipt(receipt_id):
