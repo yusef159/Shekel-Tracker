@@ -102,9 +102,7 @@ def create_app(config=None):
         except ocr.ScanError as error:
             return jsonify(error=str(error)), 422
         for item in draft["items"]:
-            category = item.get("category")
-            if category not in storage.CATEGORY_NAMES or category == "other":
-                item["category"] = storage.categorize(item["name"])
+            item["category"] = storage.normalize_category(item.get("category"), item["name"])
         return jsonify(draft)
 
     @app.errorhandler(413)

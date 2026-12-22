@@ -221,14 +221,14 @@ class TrackerTests(unittest.TestCase):
 
     def test_normalizes_product_and_remembers_category(self):
         draft = self.draft()
-        draft["items"][0]["category"] = "other"
+        draft["items"][0]["category"] = "pantry"
         self.assertEqual(self.save(draft).status_code, 201)
         draft["items"][0]["name"] = "חָלָב   3%"
         draft["date"] = "2026-05-22"
         del draft["items"][0]["category"]
         self.assertEqual(self.save(draft).status_code, 201)
         item, = self.client.get("/api/products?q=חלב").json
-        self.assertEqual((item["category"], item["purchases"]), ("other", 2))
+        self.assertEqual((item["category"], item["purchases"]), ("pantry", 2))
 
     def test_barcode_identity_and_hebrew_alias_search(self):
         def product(day, merchant, name, barcode=None):
@@ -274,7 +274,7 @@ class TrackerTests(unittest.TestCase):
         first, second, third = [storage.detail(self.database, index)["items"][0] for index in (1, 2, 3)]
         self.assertEqual(first["product_id"], third["product_id"])
         self.assertNotEqual(first["product_id"], second["product_id"])
-        self.assertEqual((first["category"], third["name"], third["amount"]), ("other", "חלב תנובה", 700))
+        self.assertEqual((first["category"], third["name"], third["amount"]), ("dairy", "חלב תנובה", 700))
         with storage.connect(self.database) as db:
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
@@ -560,37 +560,97 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(len(overview["trend"]), 12)
         self.assertEqual((overview["total"], overview["comparison"]["previous_total"]), (1490, 0))
 
-    def test_new_categories_suggest_specific_products_and_appear_in_reports(self):
+    def test_six_categories_suggest_specific_products_and_appear_in_reports(self):
         cases = {
-            "frozen": ("ירקות קפואים", "גלידת וניל", "Frozen chicken schnitzel"),
-            "snacks": ("עוגיות אוראו", "קרקרים מלוחים", "Dark chocolate"),
-            "personal_care": ("סבון נקה", "משחת שיניים", "Shampoo"),
-            "cleaning": ("סבון כלים", "ג'ל כביסה", "Fabric softener"),
-            "disposables": ("כוסות חד-פעמיות", "שקיות מזון", "Baking paper"),
-            "deli": ("חומוס מוכן", "טחינה גולמית", "סלט טונה", "זיתים ירוקים", "Pastrami"),
-            "baby_pets": ('תמ"ל מטרנה', "חטיף לכלב", "Cat food"),
+            "produce": ("ירקות קפואים", "ברוקולי קפוא", "Frozen peas", "כרוב לבן", "סלק טרי",
+                        "חציל חממה", "בטטה", "קישואים במשקל", "גמבה אדומה", "עגבניות"),
+            "dairy": ("חלב שוקולד", "Eggs"),
+            "protein": ("Frozen salmon", "Frozen chicken", "דג סלמון קפוא"),
+            "snacks": ("גלידת וניל", "עוגיות אוראו", "קרקרים מלוחים", "Dark chocolate"),
+            "household": ("סבון נקה", "משחת שיניים", "Shampoo", "סבון כלים", "ג'ל כביסה",
+                          "Fabric softener", "כוסות חד-פעמיות", "שקיות מזון", "Baking paper",
+                          'תמ"ל מטרנה', "חטיף לכלב", "Cat food", "נייר טואלט"),
+            "pantry": ("Frozen chicken schnitzel", "Frozen pizza", "חומוס יבש", "חומוס מוכן",
+                       "טחינה גולמית", "סלט טונה", "זיתים ירוקים", "Pastrami", "סלט כרוב",
+                       "לחם חיטה", "מיץ תפוזים", "Unrecognized item"),
         }
         for category, names in cases.items():
             for name in names:
                 with self.subTest(name=name):
                     self.assertEqual(storage.categorize(name), category)
-        for name, category in (("חומוס יבש", "pantry"), ("חלב שוקולד", "dairy"),
-                               ("נייר טואלט", "household"), ("עגבניות", "produce"),
-                               ("כרוב לבן", "produce"), ("סלק טרי", "produce"),
-                               ("חציל חממה", "produce"), ("בטטה", "produce"),
-                               ("קישואים במשקל", "produce"), ("גמבה אדומה", "produce"),
-                               ("ברוקולי קפוא", "frozen"), ("סלט כרוב", "deli")):
-            with self.subTest(name=name):
-                self.assertEqual(storage.categorize(name), category)
 
-        draft = {**self.draft(), "total": str(len(cases) + 1), "discount": "0.00",
-                 "items": [{"name": names[0], "quantity": "1", "amount": "1.00"} for names in cases.values()]}
+        draft = {**self.draft(), "total": "7.01", "discount": "0.00", "requestId": "a" * 32,
+                 "items": [{"name": names[0], "quantity": "1", "amount": "1.00"}
+                           for names in cases.values()]}
         draft["items"].append({"name": "Manual choice", "quantity": "1", "amount": "1.00", "category": "deli"})
         response = self.save(draft)
         self.assertEqual(response.status_code, 201, response.json)
-        journal = self.client.get("/api/journal?month=2026-05").json
+        self.assertEqual(self.save(draft).json["id"], response.json["id"])
+        journal = self.client.get("/api/journal?month=2026-05&compare=2026-04").json
         self.assertEqual({row["category"]: row["total"] for row in journal["categories"]},
-                         {**dict.fromkeys(cases, 100), "deli": 200})
+                         {**dict.fromkeys(cases, 100), "pantry": 200, "adjustment": 1})
+        self.assertEqual(journal["total"], 701)
+        self.assertIn({"category": "deli", "name": None, "total": 100}, journal["category_breakdown"]["pantry"])
+
+    def test_category_migration_reclassifies_saved_items_and_combines_budgets_once(self):
+        barcode = "012345678905"
+        for day, name, code in [
+            (22, "Frozen peas", None), (23, "Frozen salmon", barcode), (24, "Ice cream", None),
+            (25, "Frozen pizza", None), (26, "Freezer mystery", None), (27, "Hand soap", None),
+            (21, "Frozen peas", barcode), (28, "Unidentified", None), (29, "Milk", None),
+        ]:
+            saved = self.save({"merchant": "Market", "date": f"2026-05-{day:02}",
+                               "total": "2.01", "discount": "0.25",
+                               "items": [{"name": name, "barcode": code, "category": "dairy",
+                                          "quantity": "1", "amount": "2.50", "discount": "0.25"}]})
+            self.assertEqual(saved.status_code, 201, saved.json)
+
+        with storage.connect(self.database) as db:
+            db.execute("ALTER TABLE items DROP COLUMN original_category")
+            db.execute("PRAGMA user_version=1")
+            db.execute("UPDATE items SET category='frozen' WHERE id <= 5 OR id=7")
+            db.execute("UPDATE items SET category='personal_care' WHERE id=6")
+            db.execute("UPDATE items SET category='custom' WHERE id=8")
+            db.execute("UPDATE products SET category='frozen'")
+            db.executemany("INSERT INTO budgets VALUES('2026-05',?,?)", [
+                ("overall", 20000), ("pantry", 500), ("bakery", 400), ("frozen", 300),
+                ("personal_care", 200), ("cleaning", 100),
+            ])
+
+        for _ in range(2):
+            storage.initialize(self.database)
+            journal = self.client.get("/api/journal?month=2026-05&compare=2026-04").json
+            self.assertEqual(journal["total"], 1809)
+            self.assertEqual(sum(row["total"] for row in journal["categories"]), 1809)
+            self.assertEqual(journal["category_breakdown"]["produce"],
+                             [{"category": "frozen", "name": None, "total": 450}])
+            self.assertEqual({row["category"]: row["amount"] for row in journal["budgets"]},
+                             {"overall": 20000, "pantry": 1200, "household": 300})
+            with storage.connect(self.database) as db:
+                self.assertEqual([tuple(row) for row in db.execute(
+                    "SELECT category,original_category FROM items ORDER BY id"
+                )], [
+                    ("produce", "frozen"), ("protein", "frozen"), ("snacks", "frozen"),
+                    ("pantry", "frozen"), ("pantry", "frozen"), ("household", "personal_care"),
+                    ("produce", "frozen"), ("pantry", "custom"), ("dairy", None),
+                ])
+                self.assertEqual(db.execute(
+                    "SELECT p.category FROM products AS p JOIN items AS i ON i.product_id=p.id WHERE i.id=7"
+                ).fetchone()[0], "protein")
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_editing_a_regrouped_item_preserves_its_breakdown(self):
+        draft = {"merchant": "Market", "date": "2026-05-21", "total": "2.00",
+                 "items": [{"name": "Frozen peas", "quantity": "1", "amount": "2.00", "category": "frozen"}]}
+        receipt_id = self.save(draft).json["id"]
+        path = f"/api/receipts/{receipt_id}"
+        before, = self.client.get(path).json["items"]
+        draft["items"][0].update(category="produce", amount="3.00")
+        response = self.client.put(path, json={**draft, "total": "3.00"}, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        after, = self.client.get(path).json["items"]
+        self.assertEqual((after["id"], after["category"], after["original_category"], after["amount"]),
+                         (before["id"], "produce", "frozen", 300))
 
     def test_scan_endpoint_preprocesses_before_provider(self):
         class Provider:
@@ -680,7 +740,7 @@ class TrackerTests(unittest.TestCase):
                 self.assertEqual(response.json["items"][0]["barcode"], "012345678905")
                 self.assertEqual(response.json["items"][1]["name"], "פאק צ'וי")
                 self.assertEqual(response.json["items"][1]["unit_price"], "4.50")
-                self.assertEqual(storage.categorize("פאק צ'וי"), "other")
+                self.assertEqual(storage.categorize("פאק צ'וי"), "produce")
                 self.assertEqual([item["category"] for item in response.json["items"]], ["dairy", "produce"])
                 scans = post.call_args_list
                 schemas = [call.kwargs["json"]["response_format"]["schema"] for call in scans]

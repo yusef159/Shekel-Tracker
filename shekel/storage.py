@@ -10,12 +10,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 
-CATEGORIES = {
+CATEGORY_PATTERNS = {
     # Match specific product types before broad categories such as produce and household.
-    "frozen": (
-        r"קפוא|מוקפא|גליד[הת]|גלידות|ארטיק|קרטיב|סורבה|פיצה משפחתית|"
-        r"\bfrozen\b|\bice creams?\b|\bpopsicles?\b|\bsorbet\b"
-    ),
     "baby_pets": (
         r"חיתול|טיטולים|תמ ל|מטרנה|סימילאק|נוטרילון|תחליף חלב|מזון לתינוק|מגבונים לתינוק|"
         r"(?:מזון|אוכל|חטיף|חטיפים) (?:לחיות|לכלב|לחתול)|חול לחתול|"
@@ -23,6 +19,7 @@ CATEGORIES = {
         r"(?:pet|dog|cat) (?:food|treats?)|cat litter)\b"
     ),
     "snacks": (
+        r"גליד[הת]|גלידות|ארטיק|קרטיב|סורבה|\b(?:ice creams?|popsicles?|sorbet)\b|"
         r"עוגי(?:ה|ות|ית)|אוראו|קרקר|(?<!חלב )(?<!בטעם )שוקולד|חטיף|חטיפי|חטיפים|ממתק|סוכריות|"
         r"במבה|ביסלי|תפוצ יפס|צ יפס|\b(?:cookies?|oreos?|crackers?|chocolate(?! milk)|snacks?|candy|candies|chips)\b"
     ),
@@ -47,20 +44,28 @@ CATEGORIES = {
         r"טחינ|סלט|נקניק|פסטרמה|זית(?:ים|י)\b|"
         r"\b(?:hummus|houmous|tahini|salad|sausages?|salami|pastrami|olives)\b"
     ),
+    "prepared": r"פיצה|שניצל|\bpizzas?\b|\bschnitzel\b|\bready meals?\b",
+    "drinks": r"מיץ|מים מינרל|משקה|סודה|יין|בירה|juice|sparkling water|soda|wine|beer",
     "produce": (
-        r"ירק|פירות|עגבני|מלפפון|תפוח|בננ|אבוקדו|בצל|גזר|פלפל|חסה|לימון|תות|תפוז|"
+        r"אפונ[הת]|תירס|שעועית ירוקה|\b(?:peas|corn|green beans|broccoli|cauliflower)\b|"
+        r"ירק|פירות|עגבני|מלפפון|תפוח|בננ|אבוקדו|בצל|גזר|פלפל|חסה|לימון|תות|תפוז|פאק צ וי|בוק צ וי|"
         r"\b(?:כרוב(?:ים|ית|יות)?|חציל(?:ים)?|בטט(?:ה|ות)|סלק|קישוא(?:ים)?|קולו?רבי|"
         r"גמב(?:ה|ות)|ברוקולי|דלע(?:ת|ות)|דלורית|לפת|צנון|צנוני(?:ת|ות)|שומר|סלרי|כרישה|אספרגוס)\b|"
         r"apple|banana|tomato|onion|carrot|cucumber|lettuce|berries|pepper|avocado"
     ),
     "dairy": r"חלב|יוגורט|גבינ|קוטג|ביצי|חמאה|שמנת|milk|yogurt|cheese|cottage|eggs|butter|cream",
     "bakery": r"לחם|פית[הו]|חל[הו]|לחמני|בייגל|מאפה|bread|pita|bagel|rolls|croissant",
-    "protein": r"עוף|בקר|טונה|סלמון|בשר|שניצל|דג|chicken|beef|tuna|salmon|meat|fish",
+    "protein": r"עוף|בקר|טונה|סלמון|בשר|דג(?:ים)?\b|\b(?:chicken|beef|tuna|salmon|meat|fish|turkey)\b",
     "pantry": r"אורז|קמח|פסטה|שמן|שיבולת|סוכר|מלח|קפה|תה ירוק|קטניות|חומוס|rice|flour|pasta|olive oil|oats|sugar|coffee|beans|chickpeas",
-    "drinks": r"מיץ|מים מינרל|משקה|סודה|יין|בירה|juice|sparkling water|soda|wine|beer",
     "household": r"ניקוי|נייר טואלט|שקיות אשפה|detergent|toilet paper|cleaner|trash bags",
 }
-CATEGORY_NAMES = tuple(CATEGORIES) + ("other",)
+CATEGORY_NAMES = ("produce", "dairy", "protein", "pantry", "snacks", "household")
+LEGACY_CATEGORY_GROUPS = {
+    "bakery": "pantry", "deli": "pantry", "drinks": "pantry",
+    "baby_pets": "household", "cleaning": "household",
+    "personal_care": "household", "disposables": "household",
+}
+LEGACY_CATEGORY_NAMES = (*LEGACY_CATEGORY_GROUPS, "frozen", "other")
 RECEIPT_TEXT_FIELDS = {
     "store_address": 240, "store_phone": 48, "receipt_number": 80,
     "tax_invoice_number": 80, "cashier": 120,
@@ -90,9 +95,22 @@ def normalize(name):
     return " ".join(re.sub(r"[^\w]+", " ", name).split())
 
 
-def categorize(name):
+def category_hint(name):
     name = normalize(name)
-    return next((category for category, pattern in CATEGORIES.items() if re.search(pattern, name)), "other")
+    return next((category for category, pattern in CATEGORY_PATTERNS.items() if re.search(pattern, name)), None)
+
+
+def categorize(name):
+    hint = category_hint(name)
+    return LEGACY_CATEGORY_GROUPS.get(hint, hint if hint in CATEGORY_NAMES else "pantry")
+
+
+def normalize_category(category, name):
+    if category in CATEGORY_NAMES:
+        return category
+    if isinstance(category, str) and category in LEGACY_CATEGORY_GROUPS:
+        return LEGACY_CATEGORY_GROUPS[category]
+    return categorize(name)
 
 
 def product_name_key(name):
@@ -259,9 +277,43 @@ def initialize(path):
         for name, kind in (("quantity_unit", "TEXT"), ("unit_price", "INTEGER"), ("barcode", "TEXT")):
             if name not in columns:
                 db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
-        if db.execute("PRAGMA user_version").fetchone()[0] < 1:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version < 1:
             migrate_products(db)
-            db.execute("PRAGMA user_version = 1")
+        if version < 2:
+            migrate_categories(db)
+            db.execute("PRAGMA user_version = 2")
+
+
+def migrate_categories(db):
+    columns = {column["name"] for column in db.execute("PRAGMA table_info(items)")}
+    if "original_category" not in columns:
+        db.execute("ALTER TABLE items ADD COLUMN original_category TEXT")
+    for row in db.execute("SELECT id,name,category FROM items").fetchall():
+        category = normalize_category(row["category"], row["name"])
+        if category != row["category"]:
+            db.execute("UPDATE items SET category=?,original_category=? WHERE id=?",
+                       (category, row["category"], row["id"]))
+
+    for product in db.execute(
+        """SELECT p.id,p.name,p.category,(
+            SELECT i.category FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
+            WHERE i.product_id=p.id ORDER BY r.purchased_on DESC,i.id DESC LIMIT 1
+        ) AS latest_category FROM products AS p"""
+    ).fetchall():
+        category = product["latest_category"] or normalize_category(product["category"], product["name"])
+        db.execute("UPDATE products SET category=? WHERE id=?", (category, product["id"]))
+
+    for row in db.execute("SELECT month,category,amount FROM budgets").fetchall():
+        category = row["category"]
+        if category in (*CATEGORY_NAMES, "overall"):
+            continue
+        db.execute(
+            """INSERT INTO budgets(month,category,amount) VALUES(?,?,?)
+            ON CONFLICT(month,category) DO UPDATE SET amount=budgets.amount+excluded.amount""",
+            (row["month"], LEGACY_CATEGORY_GROUPS.get(category, "pantry"), row["amount"]),
+        )
+        db.execute("DELETE FROM budgets WHERE month=? AND category=?", (row["month"], category))
 
 
 def migrate_products(db):
@@ -521,7 +573,7 @@ def save(path, draft, *, receipt_id=None):
         if line_discount > amount:
             raise ValidationError("invalid_discount")
         chosen_category = raw.get("category")
-        category = chosen_category if chosen_category in CATEGORY_NAMES else None
+        category = chosen_category if chosen_category in (*CATEGORY_NAMES, *LEGACY_CATEGORY_NAMES) else None
         items.append((name, category, str(quantity), amount, line_discount, quantity_unit, unit_price, barcode))
     subtotal = sum(item[3] - item[4] for item in items)
     if discount > subtotal:
@@ -563,7 +615,7 @@ def save(path, draft, *, receipt_id=None):
             previous = db.execute("SELECT merchant_key,purchased_on FROM receipts WHERE id=?", (receipt,)).fetchone()
             if previous is None:
                 return None
-            old_items = db.execute("SELECT id,product_id FROM items WHERE receipt_id=? ORDER BY id", (receipt,)).fetchall()
+            old_items = db.execute("SELECT id,product_id,category,original_category FROM items WHERE receipt_id=? ORDER BY id", (receipt,)).fetchall()
             old_prices = _receipt_prices(db, receipt)
             db.execute(
                 "UPDATE receipts SET merchant=?,merchant_key=?,purchased_on=?,total=?,discount=?,adjustment=? WHERE id=?",
@@ -577,13 +629,25 @@ def save(path, draft, *, receipt_id=None):
             db.execute("INSERT INTO receipt_imports(receipt_id,fingerprint) VALUES(?,?)", (receipt, imported))
         affected_products = {row["product_id"] for row in old_items}
         for index, (name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode) in enumerate(items):
+            old_item = old_items[index] if index < len(old_items) else None
+            original = category if category in LEGACY_CATEGORY_NAMES else None
+            if original:
+                category = normalize_category(original, name)
             product_id, category = resolve_product(db, name, category, quantity_unit, barcode, merchant_key)
             affected_products.add(product_id)
-            item_id = old_items[index]["id"] if index < len(old_items) else None
+            if (not original and old_item and old_item["product_id"] == product_id
+                    and old_item["category"] == category):
+                original = old_item["original_category"]
+            if not original:
+                hint = category_hint(name)
+                if hint in LEGACY_CATEGORY_GROUPS and LEGACY_CATEGORY_GROUPS[hint] == category:
+                    original = hint
             db.execute(
-                """INSERT INTO items(id,receipt_id,product_id,name,category,quantity,amount,discount,quantity_unit,unit_price,barcode)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-                (item_id, receipt, product_id, name, category, quantity, amount, line_discount, quantity_unit, unit_price, barcode),
+                """INSERT INTO items(
+                    id,receipt_id,product_id,name,category,quantity,amount,discount,quantity_unit,unit_price,barcode,original_category
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (old_item["id"] if old_item else None, receipt, product_id, name, category,
+                 quantity, amount, line_discount, quantity_unit, unit_price, barcode, original),
             )
         if request_id:
             db.execute("INSERT INTO save_requests(request_id,fingerprint,receipt_id) VALUES(?,?,?)",
@@ -651,7 +715,7 @@ def detail(path, receipt_id):
 def journal(path, month):
     with connect(path) as db:
         db.execute("BEGIN")
-        return _journal(db, month)
+        return _journal(db, month, include_breakdown=True)
 
 
 def _receipt_rows(db, month=None, recent=False):
@@ -669,7 +733,7 @@ def receipts(path, month=None):
         return _receipt_rows(db, month)
 
 
-def _journal(db, month):
+def _journal(db, month, include_breakdown=False):
     receipts = _receipt_rows(db, month)
     categories = [dict(row) for row in db.execute(
         """SELECT i.category, SUM(i.amount-i.discount) AS total
@@ -685,9 +749,25 @@ def _journal(db, month):
                             ("adjustment", sum(row["adjustment"] for row in receipts))):
         if cents:
             categories.append({"category": category, "total": cents})
-    return {"receipts": receipts, "categories": categories,
-            "stores": sorted(stores.values(), key=lambda row: -row["total"]),
-            "total": sum(row["total"] for row in receipts)}
+    result = {"receipts": receipts, "categories": categories,
+              "stores": sorted(stores.values(), key=lambda row: -row["total"]),
+              "total": sum(row["total"] for row in receipts)}
+    if include_breakdown:
+        breakdown = {}
+        for row in db.execute(
+            """SELECT i.category,i.original_category,
+                CASE WHEN i.original_category IS NULL THEN i.name END AS name,
+                SUM(i.amount-i.discount) AS total
+            FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
+            WHERE r.purchased_on BETWEEN ? AND ?
+            GROUP BY 1,2,3 ORDER BY total DESC,i.original_category,name""",
+            (month + "-01", month + "-31"),
+        ):
+            breakdown.setdefault(row["category"], []).append({
+                "category": row["original_category"], "name": row["name"], "total": row["total"],
+            })
+        result["category_breakdown"] = breakdown
+    return result
 
 
 def products(path, query, comparable=False):

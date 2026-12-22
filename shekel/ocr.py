@@ -20,7 +20,7 @@ from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 
 from .storage import (
-    CATEGORY_NAMES, ITEM_BARCODE, MAX_PAYMENTS, PAYMENT_METHODS, PURCHASE_TIME, RECEIPT_MONEY_FIELDS,
+    CATEGORY_NAMES, LEGACY_CATEGORY_NAMES, ITEM_BARCODE, MAX_PAYMENTS, PAYMENT_METHODS, PURCHASE_TIME, RECEIPT_MONEY_FIELDS,
     RECEIPT_TEXT_FIELDS, normalize,
 )
 
@@ -405,7 +405,10 @@ RECEIPT_SCHEMA = _object_schema({
                 "type": "string",
                 "enum": list(CATEGORY_NAMES),
                 "description": "Best category for the product, inferred from its name and receipt context. "
-                               "Use produce for fresh fruits and vegetables and other only when unclear.",
+                               "Use produce for fresh or frozen fruits and vegetables, dairy for dairy and eggs, "
+                               "protein for plain meat, poultry and fish, snacks for sweets and frozen desserts, "
+                               "household for cleaning, hygiene, disposables, baby and pet supplies, and pantry "
+                               "for bakery, drinks, prepared meals, pantry staples and unclear products.",
             },
             "barcode": _nullable_text("Printed product barcode for this row as text, keeping leading zeros. Null if missing or unclear."),
             "quantity": _nullable_text("Number purchased (1 for a clearly single piece), or actual weight in kilograms, up to three decimal places."),
@@ -635,7 +638,7 @@ def _draft_item(item):
         "amount": _money(gross),
         "discount": _money(discount),
     }
-    if category in CATEGORY_NAMES:
+    if category in (*CATEGORY_NAMES, *LEGACY_CATEGORY_NAMES):
         draft["category"] = category
     return draft
 

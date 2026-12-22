@@ -104,8 +104,8 @@ const en = {
   lowestPrice: "Lowest latest price", aboveLowest: "above the lowest latest price", previousPrice: "since previous purchase here",
   priceHint: "Uses prices after line discounts. The latest purchases may be from different dates.",
   noPrices: "No price history found",
-  produce: "Produce", dairy: "Dairy & eggs", bakery: "Bakery", protein: "Meat & fish",
-  pantry: "Pantry", drinks: "Drinks", household: "Household", other: "Other",
+  produce: "Produce", dairy: "Dairy & eggs", bakery: "Bakery", protein: "Meat, poultry & fish",
+  pantry: "Pantry, bakery & prepared foods", drinks: "Drinks", household: "Household & personal care", other: "Other",
   frozen: "Frozen foods", snacks: "Snacks & sweets", personal_care: "Personal care & hygiene",
   cleaning: "Cleaning & laundry", disposables: "Disposables & packaging",
   deli: "Deli & prepared salads", baby_pets: "Baby & pet supplies",
@@ -236,8 +236,8 @@ const he = {
   lowestPrice: "הנמוך מבין המחירים האחרונים", aboveLowest: "מעל המחיר האחרון הנמוך ביותר", previousPrice: "מאז הקנייה הקודמת כאן",
   priceHint: "המחירים כוללים הנחות לפריט. ייתכן שהקניות האחרונות בוצעו בתאריכים שונים.",
   noPrices: "לא נמצאה היסטוריית מחירים",
-  produce: "פירות וירקות", dairy: "חלב וביצים", bakery: "לחמים ומאפים", protein: "בשר ודגים",
-  pantry: "מזווה", drinks: "משקאות", household: "מוצרי בית", other: "אחר",
+  produce: "פירות וירקות", dairy: "חלב וביצים", bakery: "לחמים ומאפים", protein: "בשר, עוף ודגים",
+  pantry: "מזווה, מאפים ואוכל מוכן", drinks: "משקאות", household: "בית וטיפוח", other: "אחר",
   frozen: "קפואים", snacks: "חטיפים ומתוקים", personal_care: "פארם והיגיינה",
   cleaning: "ניקיון וכביסה", disposables: "חד פעמי ואריזה",
   deli: "מעדנייה וסלטים", baby_pets: "תינוקות / חיות מחמד",
@@ -271,15 +271,15 @@ const deleteDialog = $("delete-dialog");
 const photoViewer = $("photo-viewer");
 const monthPicker = $("month-picker");
 const budgetDialog = $("budget-dialog");
-const categoryKeys = [
-  "produce", "dairy", "bakery", "protein", "pantry", "drinks", "frozen", "snacks",
-  "personal_care", "cleaning", "disposables", "deli", "baby_pets", "household", "other"
-];
+const categoryKeys = ["produce", "dairy", "protein", "pantry", "snacks", "household"];
+const legacyCategoryGroups = new Map([
+  ["bakery", "pantry"], ["deli", "pantry"], ["drinks", "pantry"], ["frozen", ""], ["other", ""],
+  ["baby_pets", "household"], ["cleaning", "household"], ["personal_care", "household"],
+  ["disposables", "household"],
+]);
 const categoryColors = {
-  produce: "#199d81", dairy: "#5e73dd", bakery: "#c97928", protein: "#d64d6b",
-  pantry: "#9f5dcc", drinks: "#228db6", frozen: "#5eace2", snacks: "#d652aa",
-  personal_care: "#b15b99", cleaning: "#6561bb", disposables: "#b08936", deli: "#e17053",
-  baby_pets: "#3e65a3", household: "#828729", other: "#827292", adjustment: "#a180b4", discount: "#827292",
+  produce: "#199d81", dairy: "#5e73dd", protein: "#d64d6b",
+  pantry: "#9f5dcc", snacks: "#d652aa", household: "#828729",
 };
 const paymentMethods = ["cash", "credit_card", "debit_card", "card", "mobile_payment",
   "gift_card", "voucher", "check", "bank_transfer", "other"];
@@ -512,24 +512,32 @@ function metric(label, value, help, glyph, tone) {
   </article>`;
 }
 
-function categoryChart(rows) {
+function categoryChart({categories, category_breakdown: breakdown, total}) {
+  const rows = categories.filter(({category}) => categoryKeys.includes(category));
+  const adjustments = categories.filter(({category}) => category === "discount" || category === "adjustment");
   const positive = rows.filter((row) => row.total > 0);
   const sum = positive.reduce((total, row) => total + row.total, 0);
   let cursor = 0;
-  const chartColor = (row) => row.total > 0 ? categoryColors[safeCategory(row.category)] : "var(--chart-neutral)";
   const segments = positive.map((row) => {
     const end = cursor + (row.total / sum) * 100;
-    const segment = `${chartColor(row)} ${cursor}% ${end}%`;
+    const segment = `${categoryColors[row.category]} ${cursor}% ${end}%`;
     cursor = end;
     return segment;
   }).join(",");
   return `<div class="chart-body">
-    <div class="donut" ${segments ? `style="--segments:${segments}"` : ""} aria-hidden="true"><span><b>${money(sum)}</b></span></div>
-    ${rows.length ? `<div class="chart-legend">${rows.map((row) =>
-      `<div class="legend-line"><span class="dot" style="--dot:${chartColor(row)}"></span>
-        <span>${t(safeCategory(row.category))}</span><strong>${money(row.total)}</strong></div>`
+    <div class="donut" ${segments ? `style="--segments:${segments}"` : ""}><span><b>${money(total)}</b></span></div>
+    ${rows.length ? `<div class="chart-legend">${rows.map(({category, total}) =>
+      `<details class="category-breakdown">
+        <summary class="legend-line"><span class="dot" style="--dot:${categoryColors[category]}"></span>
+          <span>${t(category)}</span><strong>${money(total)}</strong></summary>
+        <ul>${(breakdown?.[category] ?? []).map((item) =>
+          `<li>${item.category && legacyCategoryGroups.has(item.category) ? t(item.category) : bdi(item.category ?? item.name)}
+            <span>${money(item.total)}</span></li>`).join("")}</ul>
+      </details>`
     ).join("")}</div>` : `<div class="empty"><strong>${t("noCategories")}</strong><p>${t("noReport")}</p></div>`}
-  </div>`;
+  </div>
+  ${adjustments.length ? `<dl class="chart-adjustments">${adjustments.map(({category, total}) =>
+    `<div><dt>${t(category)}</dt><dd>${signedMoney(total)}</dd></div>`).join("")}</dl>` : ""}`;
 }
 
 function storeBars(stores) {
@@ -861,7 +869,8 @@ function comparisonSummary(comparison, total) {
 }
 
 function comparisonBreakdowns(comparison) {
-  const categories = comparison.categories.map((row) => ({...row, label: t(safeCategory(row.label))}));
+  const categories = comparison.categories.filter((row) => categoryKeys.includes(row.label))
+    .map((row) => ({...row, label: t(row.label)}));
   const stores = comparison.stores.map((row) => ({...row, label: bdi(row.label)}));
   return `<div class="comparison-breakdowns">
     ${comparisonBreakdown("comparisonCategories", comparisonTable("category", categories, comparison.month))}
@@ -953,7 +962,7 @@ function dashboard(data, range) {
       ${metric("average", money(count ? Math.round(data.total / count) : 0), "perTrip", "basket", "teal")}
     </div>
     <div class="reports">
-      <section class="card report"><h2 class="report-title"><span class="metric-icon">${icon("grid")}</span>${t("categories")}</h2>${categoryChart(data.categories)}</section>
+      <section class="card report"><h2 class="report-title"><span class="metric-icon">${icon("grid")}</span>${t("categories")}</h2>${categoryChart(data)}</section>
       <section class="card report" data-tone="amber"><h2 class="report-title"><span class="metric-icon">${icon("basket")}</span>${t("stores")}</h2>${storeBars(data.stores)}</section>
     </div>
     ${budgetCard(data.budgets)}
@@ -1233,7 +1242,9 @@ function addItem(item = {}) {
   const unitGroup = `item-unit-${nextUnitGroup++}`;
   const byWeight = item.quantity_unit === "kg";
   const byPiece = !byWeight && !(editor.dataset.editReceipt && item.quantity_unit === null);
-  const option = (key) => `<option value="${key}" ${key === item.category ? "selected" : ""}>${t(key)}</option>`;
+  const legacyCategory = legacyCategoryGroups.has(item.category) ? item.category : "";
+  const category = legacyCategory ? legacyCategoryGroups.get(legacyCategory) : item.category;
+  const option = (key) => `<option value="${key}" ${key === category ? "selected" : ""}>${t(key)}</option>`;
   row.innerHTML = `<div>
       <label class="item-name"><span>${t("name")}</span><span class="item-name-control">
         <textarea data-field="name" rows="1" maxlength="160" required dir="auto"></textarea>
@@ -1267,6 +1278,12 @@ function addItem(item = {}) {
   name.parentElement.dataset.value = name.value;
   name.addEventListener("input", () => { name.parentElement.dataset.value = name.value; });
   const amount = row.querySelector('[data-field="amount"]');
+  const categorySelect = row.querySelector('[data-field="category"]');
+  if (legacyCategory) {
+    // Preserve the original retry payload until the user changes this field.
+    categorySelect.dataset.legacyCategory = legacyCategory;
+    categorySelect.addEventListener("change", () => delete categorySelect.dataset.legacyCategory);
+  }
   const discount = row.querySelector('[data-field="discount"]');
   const rate = row.querySelector('[data-field="unit_price"]');
   const quantity = row.querySelector('[data-field="quantity"]');
@@ -1376,7 +1393,7 @@ function collect() {
     requestId, metadata, importFingerprint,
     items: [...$("items").children].map((row) => Object.fromEntries(
       [...row.querySelectorAll("[data-field]:not([type=radio]), [data-field]:checked")]
-        .map((input) => [input.dataset.field, input.value || (input.dataset.field === "discount" ? "0" : "")])
+        .map((input) => [input.dataset.field, input.dataset.legacyCategory || input.value || (input.dataset.field === "discount" ? "0" : "")])
     ))
   };
 }

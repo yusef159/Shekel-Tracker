@@ -97,7 +97,7 @@ def budgets(path, month, changes=None):
 def overview(path, month, compare, trend_range="6m"):
     with storage.connect(path) as db:
         db.execute("BEGIN")
-        current = storage._journal(db, month)
+        current = storage._journal(db, month, include_breakdown=True)
         previous = current if month == compare else storage._journal(db, compare)
         trend = _spending_trend(db, month, trend_range)
         budget_progress = budget_rows(db, month, current)
