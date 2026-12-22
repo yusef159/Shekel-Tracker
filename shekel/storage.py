@@ -770,7 +770,7 @@ def _journal(db, month, include_breakdown=False):
     return result
 
 
-def products(path, query, comparable=False):
+def products(path, query, comparable=False, category=""):
     query = query.strip()
     code = global_barcode(query)
     with connect(path) as db:
@@ -780,17 +780,18 @@ def products(path, query, comparable=False):
             """SELECT p.id,p.name,p.category,COUNT(i.id) AS purchases,MIN(i.barcode) AS barcode,
                 CASE WHEN p.name_key LIKE 'local:%' THEN MIN(r.merchant) END AS merchant
             FROM products AS p JOIN items AS i ON i.product_id=p.id JOIN receipts AS r ON r.id=i.receipt_id
-            WHERE NOT ? OR EXISTS (
+            WHERE (? = '' OR p.category = ?) AND (NOT ? OR EXISTS (
                 SELECT 1 FROM items AS priced JOIN receipts AS sale ON sale.id=priced.receipt_id
                 WHERE priced.product_id=p.id AND priced.quantity_unit IS NOT NULL
                 GROUP BY priced.quantity_unit HAVING COUNT(DISTINCT sale.merchant_key)>1
-            )
+            ))
             GROUP BY p.id
             HAVING ? = '' OR MAX(instr(normalize(i.name), ?)) > 0
                 OR MAX(instr(product_name_key(i.name), ?)) > 0 OR MAX(instr(upper(i.barcode), ?)) > 0
                 OR p.name_key=?
-            ORDER BY p.name COLLATE NOCASE,p.id LIMIT 100""",
-            (comparable, query, normalize(query) or query, product_name_key(query) or query, query.upper(), f"gtin:{code}"),
+            ORDER BY p.name COLLATE NOCASE,p.id""",
+            (category, category, comparable, query, normalize(query) or query, product_name_key(query) or query,
+             query.upper(), f"gtin:{code}"),
         )]
 
 

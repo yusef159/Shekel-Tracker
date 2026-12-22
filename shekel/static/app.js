@@ -80,7 +80,8 @@ const en = {
   matched: "Line items and discounts match the receipt total.",
   waiting: "Enter the receipt total and the item totals to check the difference.",
   difference: "Difference from receipt total", itemSubtotal: "Calculated total",
-  noProducts: "No matching products",
+  noProducts: "No matching products", allCategories: "All categories",
+  invalid_category: "Choose a product category.",
   productHint: "Search previously purchased products to see their price history.",
   search: "Search products", history: "Price history", unitPrice: "Per unit", adjustment: "Adjustment", discount: "Discounts",
   comparison: "Spending comparison", compareWith: "Compare with", change: "Difference",
@@ -212,7 +213,8 @@ const he = {
   matched: "סכום הפריטים לאחר ההנחות תואם לסך הקבלה.",
   waiting: "יש להזין את סך הקבלה ואת סכומי הפריטים כדי לבדוק את ההפרש.",
   difference: "הפרש מסך הקבלה", itemSubtotal: "סכום מחושב",
-  noProducts: "לא נמצאו מוצרים מתאימים",
+  noProducts: "לא נמצאו מוצרים מתאימים", allCategories: "כל הקטגוריות",
+  invalid_category: "יש לבחור קטגוריית מוצרים.",
   productHint: "חיפוש במוצרים שנרכשו להצגת היסטוריית מחירים.",
   search: "חיפוש מוצרים", history: "היסטוריית מחירים", unitPrice: "ליחידה", adjustment: "התאמה", discount: "הנחות",
   comparison: "השוואת הוצאות", compareWith: "השוואה מול", change: "הפרש",
@@ -322,6 +324,7 @@ let requestId;
 let importFingerprint;
 let importConfirmation;
 let comparableProducts = false;
+let productCategory = "";
 let nextUnitGroup = 0;
 let nextFieldError = 0;
 let reviewSaveAttempted = false;
@@ -1029,15 +1032,14 @@ async function loadProducts() {
   const controller = new AbortController();
   searchRequest = controller;
   try {
-    const query = new URLSearchParams({q: field.value, compare: comparableProducts ? "1" : "0"});
+    const query = new URLSearchParams({q: field.value, category: productCategory, compare: comparableProducts ? "1" : "0"});
     const list = await api(`/api/products?${query}`, {signal: controller.signal});
     if (field !== $("product-search") || searchRequest !== controller) return;
     message($("page-error"));
     $("product-list").innerHTML = list.length ? list.map((product) =>
       `<button class="receipt-row" data-product="${product.id}" data-name="${escapeHTML(product.name)}">
         <span class="metric-icon">${icon("box")}</span><span><b>${bdi(product.name)}</b>
-          <small>${t(safeCategory(product.category))}${product.barcode ? ` · ${bdi(product.barcode)}` : ""}
-            ${product.merchant ? ` · ${bdi(product.merchant)}` : ""}</small></span>
+          <small>${t(safeCategory(product.category))}</small></span>
         <strong>${product.purchases}</strong>${icon("right")}
       </button>`).join("") : empty(comparableProducts ? "noComparableProducts" : "noProducts", null, "box");
   } catch (error) {
@@ -1077,11 +1079,23 @@ async function render() {
   }
   if (page === "products") {
     $("view").innerHTML = `<section class="card product-card" data-tone="teal"><h2>${t("history")}</h2><p class="hint">${t("productHint")}</p>
-      <label class="product-search" style="display:block"><input type="search" id="product-search" aria-label="${t("search")}" placeholder="${t("search")}" dir="auto"></label>
+      <div class="product-filters">
+        <input type="search" id="product-search" aria-label="${t("search")}" placeholder="${t("search")}" dir="auto">
+        <select id="product-category" aria-label="${t("category")}">
+          <option value="">${t("allCategories")}</option>
+          ${categoryKeys.map((key) => `<option value="${key}">${t(key)}</option>`).join("")}
+        </select>
+      </div>
       <button type="button" class="button secondary compare-product-filter" id="compare-products" aria-pressed="${comparableProducts}">
         ${icon("basket")}${t("compareProducts")}</button>
       <div id="product-list" class="receipt-list"></div></section>`;
     $("product-search").addEventListener("input", loadProducts);
+    const categoryFilter = $("product-category");
+    categoryFilter.value = productCategory;
+    categoryFilter.addEventListener("change", () => {
+      productCategory = categoryFilter.value;
+      loadProducts();
+    });
     $("compare-products").addEventListener("click", (event) => {
       comparableProducts = !comparableProducts;
       event.currentTarget.setAttribute("aria-pressed", String(comparableProducts));

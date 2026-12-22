@@ -191,8 +191,11 @@ def create_app(config=None):
 
     @app.get("/api/products")
     def products():
+        category = request.args.get("category", "")
+        if category and category not in storage.CATEGORY_NAMES:
+            return jsonify(error="invalid_category"), 400
         return jsonify(storage.products(app.config["DATABASE"], request.args.get("q", "")[:160],
-                                        comparable=request.args.get("compare") == "1"))
+                                        comparable=request.args.get("compare") == "1", category=category))
 
     @app.get("/api/products/<int:product_id>/prices")
     def prices(product_id):

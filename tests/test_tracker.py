@@ -400,6 +400,22 @@ class TrackerTests(unittest.TestCase):
                          {("Market A", "piece"): 900, ("Market B", "piece"): 600, ("Market A", "kg"): 2000})
         self.assertIsNone(report["history"][0]["rate_change"])
 
+    def test_product_category_filter_lists_all_matches_and_combines_with_search(self):
+        items = [{"name": f"Snack {index:03}", "quantity": "1", "amount": "1", "category": "snacks"}
+                 for index in range(105)]
+        items.append({"name": "Milk", "quantity": "1", "amount": "1", "category": "dairy",
+                      "barcode": "012345678905"})
+        self.assertEqual(self.save({"merchant": "Market", "date": "2026-05-01", "total": "106",
+                                    "items": items}).status_code, 201)
+        self.assertEqual(len(self.client.get("/api/products").json), 106)
+        snacks = self.client.get("/api/products?category=snacks").json
+        self.assertEqual([row["name"] for row in snacks], [item["name"] for item in items[:-1]])
+        milk, = self.client.get("/api/products?category=dairy&q=012345678905").json
+        self.assertEqual(milk["name"], "Milk")
+        self.assertEqual(self.client.get("/api/products?category=snacks&q=012345678905").json, [])
+        self.assertEqual(self.client.get("/api/products?category=snacks&q=104").json, [snacks[-1]])
+        self.assertEqual(self.client.get("/api/products?category=unknown").status_code, 400)
+
     def test_supermarket_comparison_filters_products_and_returns_dated_recorded_lows(self):
         for day, merchant, name, price in [
             (1, "Market A", "Milk", "5"), (2, "Market B", "Milk", "7"),
@@ -410,6 +426,8 @@ class TrackerTests(unittest.TestCase):
             self.assertEqual(self.save(draft).status_code, 201)
         product, = self.client.get("/api/products?compare=1").json
         self.assertEqual(product["name"], "Milk")
+        self.assertEqual(self.client.get("/api/products?compare=1&category=dairy").json, [product])
+        self.assertEqual(self.client.get("/api/products?compare=1&category=pantry").json, [])
         stores = self.client.get(f"/api/products/{product['id']}/prices?summary=1").json["stores"]
         first = next(row for row in stores if row["merchant"] == "Market A")
         self.assertEqual((first["effective_rate"], first["purchased_on"], first["recorded_low"], first["recorded_low_date"]),
