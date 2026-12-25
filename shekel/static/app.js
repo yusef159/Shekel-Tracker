@@ -1,6 +1,8 @@
 import { installPullToRefresh } from "./pull-to-refresh.js";
 
 const en = {
+  launchLoading: "Loading…", launchSlow: "Taking longer than expected.", launchReload: "Reload",
+  launchFailed: "Could not open Shekel Tracker.",
   importFile: "Import PDF or email", pasteEmail: "Paste receipt email", emailBody: "Receipt email text", importEmail: "Import email",
   importingReceipt: "Reading your digital receipt…", invalid_import: "Choose a PDF or saved email (.eml), or paste the email text.",
   invalid_pdf_import: "Choose a valid PDF receipt.", invalid_email_import: "Enter receipt email text or choose a saved email with a readable receipt.",
@@ -134,6 +136,8 @@ const en = {
   invalid_discount: "A discount cannot exceed the amount it applies to."
 };
 const he = {
+  launchLoading: "בטעינה…", launchSlow: "הטעינה נמשכת יותר מהצפוי.", launchReload: "לטעון מחדש",
+  launchFailed: "לא ניתן לפתוח את מעקב הקניות.",
   importFile: "ייבוא PDF או דוא״ל", pasteEmail: "הדבקת קבלה מדוא״ל", emailBody: "טקסט הקבלה מהדוא״ל", importEmail: "ייבוא דוא״ל",
   importingReceipt: "הקבלה הדיגיטלית נקראת…", invalid_import: "יש לבחור קובץ PDF או הודעת דוא״ל שמורה (.eml), או להדביק את תוכן ההודעה.",
   invalid_pdf_import: "יש לבחור קבלה בקובץ PDF תקין.", invalid_email_import: "יש להזין טקסט קבלה או לבחור הודעת דוא״ל שמורה שמכילה קבלה.",
@@ -365,6 +369,8 @@ function applyLanguage() {
   const locale = language === "he" ? "he-IL" : "en-IL";
   document.documentElement.lang = language;
   document.documentElement.dir = language === "he" ? "rtl" : "ltr";
+  const launch = $("app-launch");
+  if (launch) launch.dataset.failure = t("launchFailed");
   $("language").querySelector(`input[value="${language}"]`).checked = true;
   moneyFormat = new Intl.NumberFormat(locale, {style: "currency", currency: "ILS"});
   signedMoneyFormat = new Intl.NumberFormat(locale, {style: "currency", currency: "ILS", signDisplay: "exceptZero"});
@@ -2143,7 +2149,6 @@ installPullToRefresh({
   },
 });
 
-window.addEventListener("hashchange", render);
 try {
   applyPreferences(await api("/api/settings"));
 } catch {
@@ -2151,7 +2156,12 @@ try {
   applyLanguage();
   message($("settings-status"), "settingsLoadError");
 }
-render();
-loadScanModels();
+void loadScanModels();
+let initialHash;
+do {
+  initialHash = location.hash;
+  await render();
+} while (initialHash !== location.hash);
+window.addEventListener("hashchange", render);
 restoreDraft();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

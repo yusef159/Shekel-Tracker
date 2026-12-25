@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-launching>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,10 +10,94 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
   <link rel="icon" href="/static/icon-192.png">
-  <link rel="stylesheet" href="/static/style.css">
-  <script type="module" src="/static/app.js"></script>
+  <link rel="preload" href="/static/style.css" as="style">
+  <link rel="modulepreload" href="/static/app.js">
+  <script type="module" src="/static/launch.js"></script>
+  <style>
+    html[data-launching] { background: #f8f6ff; }
+    html[data-launching] body > :not(#app-launch) { visibility: hidden; }
+    #app-launch {
+      --launch-bg: #f8f6ff;
+      --launch-text: #231a35;
+      --launch-accent: #5936bb;
+      --launch-ring: #d6caec;
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+      padding: 1.5rem;
+      background: var(--launch-bg);
+      color: var(--launch-text);
+      font: 1rem/1.5 system-ui, sans-serif;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    #app-launch .launch-icon {
+      position: relative;
+      display: grid;
+      place-items: center;
+      inline-size: 6rem;
+      block-size: 6rem;
+      margin: 0 auto 1.25rem;
+    }
+    #app-launch .launch-icon::before,
+    #app-launch .launch-icon::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 2px solid var(--launch-ring);
+      border-radius: 50%;
+    }
+    #app-launch .launch-icon::after {
+      border-color: var(--launch-accent);
+      animation: launch-pulse 1.6s ease-out infinite;
+    }
+    #app-launch img { display: block; border-radius: .85rem; }
+    #app-launch p { margin: .25rem 0 0; }
+    #app-launch .launch-name { font-size: 1.35rem; font-weight: 700; }
+    #app-launch a { color: var(--launch-accent); text-decoration: underline; }
+    #app-launch .launch-recovery {
+      visibility: hidden;
+      animation: launch-reveal 0s step-end 10s forwards;
+    }
+    #app-launch[data-failed] .launch-recovery { visibility: visible; animation: none; }
+    #app-launch[data-failed] .launch-wait,
+    #app-launch[data-failed] .launch-icon::after { display: none; }
+    @keyframes launch-pulse {
+      from { transform: scale(.88); opacity: .84; }
+      to { transform: scale(1.18); opacity: 0; }
+    }
+    @keyframes launch-reveal { to { visibility: visible; } }
+    @media (prefers-reduced-motion: reduce) {
+      #app-launch .launch-icon::after { animation: none; }
+    }
+    html[data-launching][data-theme="dark"] { background: #161323; }
+    [data-theme="dark"] #app-launch {
+      --launch-bg: #161323;
+      --launch-text: #f7f0ff;
+      --launch-accent: #c1a7ff;
+      --launch-ring: #4f3c6c;
+    }
+  </style>
 </head>
 <body>
+  <div id="app-launch" data-failure="Could not open Shekel Tracker.">
+    <div>
+      <div class="launch-icon" aria-hidden="true"><img src="/static/icon-192.png" alt="" width="56" height="56"></div>
+      <p class="launch-name">Shekel Tracker</p>
+      <p id="launch-message" role="status"><span class="launch-wait" data-t="launchLoading">Loading…</span></p>
+      <div class="launch-recovery">
+        <p class="launch-wait" role="status" data-t="launchSlow">Taking longer than expected.</p>
+        <a id="launch-reload" href="" data-t="launchReload">Reload</a>
+      </div>
+      <noscript>
+        <style>#app-launch .launch-wait, #app-launch .launch-recovery, #app-launch .launch-icon::after { display: none; }</style>
+        <p>Enable JavaScript and reload to open Shekel Tracker.</p>
+      </noscript>
+    </div>
+  </div>
   <aside class="sidebar">
     <a class="brand" href="#overview"><span class="brand-mark">₪</span><span>Shekel <b>Tracker</b></span></a>
     <nav class="navigation" aria-label="Navigation" data-aria="navigation">
