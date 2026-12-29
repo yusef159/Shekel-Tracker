@@ -8,7 +8,7 @@ Use **Overview** to compare the selected month with another month. The spending 
 
 Use **Products** to search by a previously purchased name or barcode. Matching global barcodes group purchases across stores. Purchases with missing or store-specific codes use exact normalized names, including common Hebrew measurement abbreviations. When several global barcodes share a name, use **Link products** to confirm which belong together. Use that same action to link alternate receipt names or remove a saved link. The tracker applies links to comparisons across existing and future receipts while retaining the original receipt wording and categories.
 
-**Possible product matches** flags similar receipt names in Products. Choose **Review match** to compare the items before linking them, or **Dismiss** to hide the suggestion.
+**Possible product matches** flags similar receipt names in Products. Choose **Review match** to compare the items before linking them, or **Dismiss** to hide the suggestion. When confirming a link, choose which name appears in Products. Adding another version lets you choose from the names in both groups.
 
 Turn on **Compare supermarkets** to find products purchased at two or more stores. Each product shows its store and purchase counts. The comparison shows the latest recorded effective price and date for each store and unit, with a best price when at least two stores used the same known unit. It also shows the date of a lower historical price when one was recorded.
 

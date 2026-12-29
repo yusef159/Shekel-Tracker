@@ -13,6 +13,9 @@ const en = {
   oneProductPurchase: "1 purchase", productPurchaseCount: "{count} purchases",
   differentPriceUnits: "A best price is shown when two stores use the same known unit.",
   linkProducts: "Link products", unlinkProducts: "Remove link", confirmProductLink: "Confirm link",
+  productLinkName: "Name in the Products list",
+  invalid_product_link_name: "Choose one of the displayed product names.",
+  product_link_exists: "These products were already linked. Reopen the comparison to see the saved name.",
   suggestedProductLinks: "Possible product matches", reviewProductLink: "Review match", dismissProductLink: "Dismiss",
   searchProductToLink: "Search by product name or barcode", noProductLinksFound: "No other products found.",
   confirmSameProduct: "Confirm that these are the same product. Purchases from both groups will appear together.",
@@ -158,6 +161,9 @@ const he = {
   oneProductPurchase: "קנייה אחת", productPurchaseCount: "{count} קניות",
   differentPriceUnits: "המחיר המשתלם ביותר מוצג כששתי חנויות משתמשות באותה יחידת מידה ידועה.",
   linkProducts: "קישור מוצרים", unlinkProducts: "הסרת קישור", confirmProductLink: "אישור קישור",
+  productLinkName: "השם שיופיע ברשימת המוצרים",
+  invalid_product_link_name: "יש לבחור באחד משמות המוצרים שמוצגים.",
+  product_link_exists: "המוצרים כבר קושרו. יש לפתוח שוב את ההשוואה כדי לראות את השם שנשמר.",
   suggestedProductLinks: "התאמות אפשריות בין מוצרים", reviewProductLink: "בדיקת התאמה", dismissProductLink: "הסתרת הצעה",
   searchProductToLink: "חיפוש לפי שם מוצר או ברקוד", noProductLinksFound: "לא נמצאו מוצרים נוספים.",
   confirmSameProduct: "יש לאשר שמדובר באותו מוצר. הקניות משתי הקבוצות יוצגו יחד.",
@@ -2036,16 +2042,26 @@ async function previewProductLink(id) {
       message($("product-link-error"), "invalid_product_link");
       return;
     }
+    const nameOptions = [...new Set([
+      current.product.name, candidate.product.name, ...current.product.names, ...candidate.product.names,
+    ])];
     $("product-link-confirmation").innerHTML = `<p>${t("confirmSameProduct")}</p>
       <div class="product-link-previews">${groupLinkPreview(current)}${groupLinkPreview(candidate)}</div>
-      <button type="button" class="button primary" data-confirm-product-link="${escapeHTML(candidate.product.key)}">${t("confirmProductLink")}</button>`;
-    $("product-link-confirmation").querySelector("button").focus();
+      <form id="confirm-product-link" data-candidate-key="${escapeHTML(candidate.product.key)}">
+        <fieldset>
+          <legend>${t("productLinkName")}</legend>
+          ${nameOptions.map((name) => `<label><input type="radio" name="productName" value="${escapeHTML(name)}" required>
+            ${bdi(name)}</label>`).join("")}
+        </fieldset>
+        <button type="submit" class="button primary" disabled>${t("confirmProductLink")}</button>
+      </form>`;
+    $("confirm-product-link").querySelector("input").focus();
   } catch (error) {
     if (panel.isConnected && panel.ticket === ticket) message($("product-link-error"), error.message);
   }
 }
 
-async function changeProductLink({candidateKey, unlinkId}) {
+async function changeProductLink({candidateKey, name, unlinkId}) {
   const target = $("details");
   const productId = target.productId;
   const panel = $("product-links");
@@ -2058,7 +2074,7 @@ async function changeProductLink({candidateKey, unlinkId}) {
     } else {
       await api("/api/product-links", {
         method: "POST", headers: {...postHeaders, "Content-Type": "application/json"},
-        body: JSON.stringify({keys: [target.productReport.product.key, candidateKey]}),
+        body: JSON.stringify({keys: [target.productReport.product.key, candidateKey], name}),
       });
     }
     const report = await api(productReportPath(productId));
@@ -2121,12 +2137,9 @@ function editSavedReceipt(receipt) {
 
 $("details").addEventListener("click", (event) => {
   const candidate = event.target.closest("[data-product-candidate]");
-  const confirm = event.target.closest("[data-confirm-product-link]");
   const unlink = event.target.closest("[data-unlink-product]");
   if (candidate) void previewProductLink(candidate.dataset.productCandidate);
-  if (confirm || unlink) void changeProductLink({
-    candidateKey: confirm?.dataset.confirmProductLink, unlinkId: unlink?.dataset.unlinkProduct,
-  });
+  if (unlink) void changeProductLink({unlinkId: unlink.dataset.unlinkProduct});
   const receipt = $("details").receipt;
   if (!receipt) return;
   if (event.target.closest("[data-edit-receipt]")) editSavedReceipt(receipt);
@@ -2134,6 +2147,16 @@ $("details").addEventListener("click", (event) => {
 });
 $("details").addEventListener("submit", (event) => {
   if (event.target.id === "product-link-search") void searchProductsToLink(event);
+  if (event.target.id === "confirm-product-link") {
+    event.preventDefault();
+    const form = event.target;
+    const name = new FormData(form).get("productName");
+    if (name) void changeProductLink({candidateKey: form.dataset.candidateKey, name});
+  }
+});
+$("details").addEventListener("change", (event) => {
+  const form = event.target.form;
+  if (form?.id === "confirm-product-link") form.querySelector("button").disabled = false;
 });
 $("details").addEventListener("toggle", (event) => {
   if (event.target.id !== "saved-receipt-metadata" || !event.target.isConnected) return;

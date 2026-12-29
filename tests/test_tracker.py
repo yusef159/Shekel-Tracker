@@ -504,16 +504,22 @@ class TrackerTests(unittest.TestCase):
         link_endpoint = "/api/product-links"
         link_data = {"keys": [large_report["product"]["key"], report["product"]["key"]]}
         self.assertEqual(self.client.post(link_endpoint, json=link_data).status_code, 403)
+        for name in (None, "Unrelated name"):
+            result = self.client.post(link_endpoint, json={**link_data, "name": name}, headers=self.headers)
+            self.assertEqual((result.status_code, result.json["error"]), (422, "invalid_product_link_name"))
+        link_data["name"] = large_report["product"]["name"]
         for _ in range(2):
             self.assertEqual(self.client.post(link_endpoint, json=link_data,
                                               headers=self.headers).status_code, 204)
         storage.initialize(self.database)
         self.comparison_purchase("Market D", "בננה ענק", "4", "LOCAL2", day=2)
         group, = self.client.get("/api/products?compare=1").json
-        self.assertEqual((group["id"], group["store_count"], group["purchases"]), (banana, 4, 7))
+        self.assertEqual((group["id"], group["name"], group["store_count"], group["purchases"]),
+                         (banana, "בננה ענק", 4, 7))
         for query in ("בננה ענק", "LOCAL2", "00012345678905"):
             self.assertEqual(self.client.get("/api/products", query_string={"q": query}).json, [group])
         merged = self.client.get(report_url).json
+        self.assertEqual(merged["product"]["name"], "בננה ענק")
         self.assertIn("בננה ענק", merged["product"]["names"])
         self.assertEqual(merged["product"]["store_count"], 4)
         link, = merged["product"]["links"]
@@ -535,9 +541,9 @@ class TrackerTests(unittest.TestCase):
         second_key = self.client.get(f"/api/products/{second}/prices?summary=1").json["product"]["key"]
         self.assertEqual(self.client.post(link_endpoint, json={"keys": [first_key, first_key]},
                                           headers=self.headers).status_code, 422)
-        self.assertEqual(self.client.post(link_endpoint, json={"keys": [first_key, "name:missing"]},
+        self.assertEqual(self.client.post(link_endpoint, json={"keys": [first_key, "name:missing"], "name": "Milk 3%"},
                                           headers=self.headers).status_code, 404)
-        self.assertEqual(self.client.post(link_endpoint, json={"keys": [first_key, second_key]},
+        self.assertEqual(self.client.post(link_endpoint, json={"keys": [first_key, second_key], "name": "Milk 3%"},
                                           headers=self.headers).status_code, 204)
         self.assertEqual({row["merchant"] for row in self.client.get(report_url).json["stores"]},
                          {"Market A", "Market B", "Market C"})
@@ -559,16 +565,45 @@ class TrackerTests(unittest.TestCase):
             return self.client.get(f"/api/products/{product_id}/prices?summary=1").json
 
         response = self.client.post("/api/product-links", headers=self.headers,
-                                    json={"keys": [report(regular)["product"]["key"], report(large)["product"]["key"]]})
+                                    json={"keys": [report(regular)["product"]["key"], report(large)["product"]["key"]],
+                                          "name": "בננה"})
         self.assertEqual(response.status_code, 204)
         barcoded = self.comparison_purchase("Market C", "בננה ענק", "5", "012345678905")
         self.assertEqual({row["merchant"] for row in report(barcoded)["stores"]},
                          {"Market A", "Market B", "Market C"})
         self.assertEqual(len(report(barcoded)["product"]["links"]), 1)
+        self.assertEqual(report(barcoded)["product"]["name"], "בננה")
         other = self.comparison_purchase("Market D", "בננה", "4", "012345678912")
         self.assertEqual({row["merchant"] for row in report(regular)["stores"]}, {"Market A", "Market B"})
         self.assertEqual([row["merchant"] for row in report(barcoded)["stores"]], ["Market C"])
         self.assertEqual([row["merchant"] for row in report(other)["stores"]], ["Market D"])
+
+    def test_linking_a_third_product_can_use_an_existing_alternate_name(self):
+        regular = self.comparison_purchase("Market A", "בננה", "7", "012345678905")
+        large = self.comparison_purchase("Market B", "בננה ענק", "6")
+        ripe = self.comparison_purchase("Market C", "בננה בשלה", "5")
+
+        def product(product_id):
+            return self.client.get(f"/api/products/{product_id}/prices?summary=1").json["product"]
+
+        first = self.client.post("/api/product-links", headers=self.headers, json={
+            "keys": [product(regular)["key"], product(large)["key"]], "name": "בננה",
+        })
+        self.assertEqual(first.status_code, 204)
+        first_link, = product(regular)["links"]
+        second = self.client.post("/api/product-links", headers=self.headers, json={
+            "keys": [product(regular)["key"], product(ripe)["key"]], "name": "בננה ענק",
+        })
+        self.assertEqual(second.status_code, 204)
+        self.assertEqual(product(ripe)["name"], "בננה ענק")
+        self.assertEqual(set(product(regular)["names"]), {"בננה", "בננה ענק", "בננה בשלה"})
+        group, = self.client.get("/api/products?compare=1").json
+        self.assertEqual((group["name"], group["store_count"]), ("בננה ענק", 3))
+
+        undone = self.client.delete(f"/api/product-links/{first_link['id']}", headers=self.headers)
+        self.assertEqual(undone.status_code, 204)
+        self.assertEqual(product(regular)["name"], "בננה")
+        self.assertEqual(product(large)["name"], "בננה ענק")
 
     def comparison_purchase(self, merchant, name, price, barcode=None, unit="kg", day=1):
         draft = {"merchant": merchant, "date": f"2026-05-{day:02}", "total": price,
@@ -598,7 +633,7 @@ class TrackerTests(unittest.TestCase):
         storage.initialize(self.database)
         self.assertEqual(self.client.get(endpoint).json, [])
 
-        response = self.client.post("/api/product-links", json={"keys": keys}, headers=self.headers)
+        response = self.client.post("/api/product-links", json={"keys": keys, "name": "בננה ענק"}, headers=self.headers)
         self.assertEqual(response.status_code, 204)
         merged = self.client.get(f"/api/products/{banana}/prices?summary=1").json
         self.assertEqual(merged["product"]["store_count"], 2)

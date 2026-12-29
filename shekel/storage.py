@@ -196,6 +196,8 @@ CREATE TABLE IF NOT EXISTS comparison_links (
     right_key TEXT NOT NULL,
     left_name TEXT NOT NULL,
     right_name TEXT NOT NULL,
+    display_name TEXT,
+    display_name_key TEXT,
     UNIQUE(left_key, right_key),
     CHECK(left_key < right_key)
 );
@@ -296,6 +298,10 @@ def initialize(path):
         for name, kind in (("quantity_unit", "TEXT"), ("unit_price", "INTEGER"), ("barcode", "TEXT")):
             if name not in columns:
                 db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
+        link_columns = {column["name"] for column in db.execute("PRAGMA table_info(comparison_links)")}
+        for column in ("display_name", "display_name_key"):
+            if column not in link_columns:
+                db.execute(f"ALTER TABLE comparison_links ADD COLUMN {column} TEXT")
         version = db.execute("PRAGMA user_version").fetchone()[0]
         if version < 1:
             migrate_products(db)
@@ -858,17 +864,25 @@ def comparison_groups(db):
         members[names_to_barcodes.get(group, group)].append(product_id)
 
     links_by_group = defaultdict(list)
+    display_names = {}
+    group_by_key = {key: names_to_barcodes.get(group, group)
+                    for group, keys in keys_by_group.items() for key in keys}
     for link in links:
         group = root(link["left_key"])
-        links_by_group[names_to_barcodes.get(group, group)].append(
-            {key: link[key] for key in ("id", "left_name", "right_name")}
-        )
+        group = names_to_barcodes.get(group, group)
+        links_by_group[group].append({key: link[key] for key in ("id", "left_name", "right_name")})
+        name_key = link["display_name_key"]
+        # Removing a link can split a group. Keep a name only with the group
+        # that still owns its source identity, if that identity still exists.
+        if link["display_name"] is not None and group_by_key.get(name_key, group) == group:
+            display_names[group] = (link["display_name"], name_key)
 
     groups = {}
     for key, ids in members.items():
         # Prefer a barcoded representative and use the oldest active ID for ties.
         representative = min(ids, key=lambda i: (not products[i]["name_key"].startswith("gtin:"), i))
-        group = {"id": representative, "name": products[representative]["name"],
+        name, name_key = display_names.get(key, (products[representative]["name"], keys_by_id[representative]))
+        group = {"id": representative, "name": name, "name_key": name_key,
                  "key": keys_by_id[representative], "members": ids, "links": links_by_group[key],
                  "keys": {keys_by_id[product_id] for product_id in ids}}
         groups.update(dict.fromkeys(ids, group))
@@ -928,20 +942,38 @@ def dismiss_comparison_suggestion(path, left_key, right_key):
         return True
 
 
-def link_products(path, left_key, right_key):
+def comparison_name_key(db, group, name):
+    if name == group["name"]:
+        return group["name_key"]
+    source = db.execute(
+        """SELECT p.name,p.name_key FROM items AS i JOIN products AS p ON p.id=i.product_id
+        WHERE i.name=? AND i.product_id IN (SELECT value FROM json_each(?))
+        ORDER BY p.id LIMIT 1""", (name, json.dumps(group["members"])),
+    ).fetchone()
+    return comparison_key(source) if source else None
+
+
+def link_products(path, left_key, right_key, display_name):
     with connect(path) as db:
         db.execute("BEGIN IMMEDIATE")
         left_key, right_key = sorted((left_key, right_key))
-        if db.execute("SELECT 1 FROM comparison_links WHERE left_key=? AND right_key=?",
-                      (left_key, right_key)).fetchone():
+        existing = db.execute(
+            "SELECT display_name FROM comparison_links WHERE left_key=? AND right_key=?", (left_key, right_key),
+        ).fetchone()
+        if existing:
+            if existing["display_name"] != display_name:
+                raise ValidationError("product_link_exists")
             return True
         groups = {group["key"]: group for group in comparison_groups(db).values()}
         left, right = groups.get(left_key), groups.get(right_key)
         if left is None or right is None:
             return False
+        name_key = comparison_name_key(db, left, display_name) or comparison_name_key(db, right, display_name)
+        if name_key is None:
+            raise ValidationError("invalid_product_link_name")
         db.execute(
-            """INSERT INTO comparison_links(left_key,right_key,left_name,right_name)
-            VALUES(?,?,?,?)""", (left_key, right_key, left["name"], right["name"]),
+            """INSERT INTO comparison_links(left_key,right_key,left_name,right_name,display_name,display_name_key)
+            VALUES(?,?,?,?,?,?)""", (left_key, right_key, left["name"], right["name"], display_name, name_key),
         )
         return True
 
@@ -960,14 +992,19 @@ def products(path, query, comparable=False, category=""):
         db.create_function("normalize", 1, normalize, deterministic=True)
         groups = comparison_groups(db)
         return [dict(row) for row in db.execute(
-            """SELECT p.id,p.name,p.category,COUNT(*) AS purchases,
+            """WITH grouped AS (
+                SELECT CAST(key AS INTEGER) AS member_id,
+                    json_extract(value, '$.id') AS representative_id, json_extract(value, '$.name') AS display_name
+                FROM json_each(:groups)
+            )
+            SELECT p.id,grouped.display_name AS name,p.category,COUNT(*) AS purchases,
                 COUNT(DISTINCT r.merchant_key) AS store_count,
                 COALESCE(MIN(CASE WHEN original.name_key LIKE 'gtin:%' THEN i.barcode END),MIN(i.barcode)) AS barcode,
                 CASE WHEN p.name_key LIKE 'local:%' AND COUNT(DISTINCT r.merchant_key)=1
                     THEN MIN(r.merchant) END AS merchant
-            FROM json_each(:groups) AS grouped
-            JOIN products AS p ON p.id=grouped.value
-            JOIN items AS i ON i.product_id=CAST(grouped.key AS INTEGER)
+            FROM grouped
+            JOIN products AS p ON p.id=grouped.representative_id
+            JOIN items AS i ON i.product_id=grouped.member_id
             JOIN receipts AS r ON r.id=i.receipt_id
             JOIN products AS original ON original.id=i.product_id
             WHERE :category = '' OR p.category = :category
@@ -975,11 +1012,13 @@ def products(path, query, comparable=False, category=""):
             HAVING (NOT :compare OR COUNT(DISTINCT r.merchant_key)>1)
                 AND (:query = '' OR MAX(instr(normalize(i.name), :normalized)) > 0
                     OR MAX(instr(product_name_key(i.name), :name)) > 0 OR MAX(instr(upper(i.barcode), :barcode)) > 0
+                    OR instr(normalize(grouped.display_name), :normalized) > 0
+                    OR instr(product_name_key(grouped.display_name), :name) > 0
                     OR MAX(original.name_key=:gtin))
-            ORDER BY p.name COLLATE NOCASE,p.id""",
+            ORDER BY name COLLATE NOCASE,p.id""",
             {"category": category, "compare": comparable, "query": query, "normalized": normalize(query) or query,
              "name": product_name_key(query) or query, "barcode": query.upper(), "gtin": f"gtin:{code}",
-             "groups": json.dumps({key: group["id"] for key, group in groups.items()})},
+             "groups": json.dumps({key: {"id": group["id"], "name": group["name"]} for key, group in groups.items()})},
         )]
 
 

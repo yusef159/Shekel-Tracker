@@ -595,6 +595,16 @@ time[dir="ltr"] { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
   overflow-wrap: anywhere;
 }
 .product-link-preview li { font-size: .82rem; }
+#confirm-product-link fieldset {
+  display: grid; gap: 6px; min-width: 0; margin: 8px 0 12px; padding: 0; border: 0;
+}
+#confirm-product-link legend { margin-block-end: 6px; font-size: .86rem; font-weight: 700; }
+#confirm-product-link label {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 7px 10px;
+  border: 1px solid var(--border); border-radius: 8px; cursor: pointer; overflow-wrap: anywhere;
+}
+#confirm-product-link label:has(:checked) { border-color: var(--teal-line); background: var(--teal-wash); }
+#confirm-product-link input { flex: none; margin: 0; accent-color: var(--primary); }
 .product-link-suggestions {
   margin-block-start: 14px; padding: 10px 12px; border: 1px solid var(--teal-line);
   border-radius: 12px; background: var(--teal-wash);

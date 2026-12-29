@@ -231,8 +231,18 @@ def create_app(config=None):
         if (not isinstance(keys, list) or len(keys) != 2
                 or any(not isinstance(key, str) or not key for key in keys) or keys[0] == keys[1]):
             return jsonify(error="invalid_product_link"), 422
-        action = storage.dismiss_comparison_suggestion if dismiss else storage.link_products
-        if not action(app.config["DATABASE"], *keys):
+        database = app.config["DATABASE"]
+        if dismiss:
+            saved = storage.dismiss_comparison_suggestion(database, *keys)
+        else:
+            name = payload.get("name")
+            if not isinstance(name, str) or not name:
+                return jsonify(error="invalid_product_link_name"), 422
+            try:
+                saved = storage.link_products(database, *keys, name)
+            except storage.ValidationError as error:
+                return jsonify(error=str(error)), 422
+        if not saved:
             return jsonify(error="product_unavailable"), 404
         return "", 204
 
