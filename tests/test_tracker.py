@@ -890,6 +890,32 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(response.json["items"][0]["category"], "dairy")
         self.assertEqual(self.client.get("/api/journal?month=2026-05").json["total"], 0)
 
+    def test_scan_warns_for_a_previously_saved_receipt_and_rechecks_on_save(self):
+        draft = self.draft()
+        draft["metadata"] = {"purchase_time": "09:15"}
+        existing = self.save(draft).json["id"]
+        with patch.object(ocr, "scan", return_value=self.draft() | {"metadata": {"purchase_time": "10:15"}}):
+            different_purchase = self.scan()
+        self.assertNotIn("duplicateMatches", different_purchase.json)
+        with patch.object(ocr, "scan", return_value=draft.copy()):
+            scanned = self.scan()
+        self.assertEqual(scanned.status_code, 200)
+        self.assertEqual([match["id"] for match in scanned.json["duplicateMatches"]], [existing])
+        self.assertEqual(len(self.client.get("/api/receipts").json), 1)
+        self.assertEqual(self.save(scanned.json).status_code, 409)
+        saved = self.save({**scanned.json, "confirmedImportMatches": [existing]})
+        self.assertEqual(saved.status_code, 201)
+
+    def test_scan_matches_the_original_photo_even_when_new_ocr_is_partial(self):
+        with patch.object(ocr, "scan", return_value=self.draft()):
+            initial = self.scan()
+        saved = self.save(initial.json)
+        self.assertEqual(saved.status_code, 201)
+        with patch.object(ocr, "scan", return_value={"date": "", "merchant": "", "items": []}):
+            partial = self.scan()
+        self.assertEqual(partial.status_code, 200)
+        self.assertEqual([match["id"] for match in partial.json["duplicateMatches"]], [saved.json["id"]])
+
     def scan(self):
         return self.client.post("/api/scan", data={"receipt": (io.BytesIO(photo()), "receipt.png")},
                                 headers=self.headers)

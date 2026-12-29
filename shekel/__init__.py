@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from datetime import date
@@ -7,7 +8,7 @@ from pathlib import Path
 import click
 from flask import Flask, Response, jsonify, request, send_from_directory
 
-from . import analytics, ocr, receipt_import, storage
+from . import analytics, ocr, receipt_import, shopping, storage
 
 PREFERENCE_OPTIONS = {"language": ("en", "he"), "theme": ("light", "dark"), "scan_model": tuple(ocr.SCAN_MODELS)}
 DEFAULT_PREFERENCES = {name: values[0] for name, values in PREFERENCE_OPTIONS.items()}
@@ -96,14 +97,21 @@ def create_app(config=None):
         provider_factory = (app.config["OCR_PROVIDER"] if model == ocr.MistralReceiptProvider.model
                             else partial(ocr.GeminiReceiptProvider, model))
         try:
-            draft = (receipt_import.extract(upload, email_text, provider_factory) if importing
-                     else ocr.scan(upload.read(), provider_factory))
+            if importing:
+                draft = receipt_import.extract(upload, email_text, provider_factory)
+            else:
+                payload = upload.read()
+                draft = ocr.scan(payload, provider_factory)
+                draft["importFingerprint"] = hashlib.sha256(payload).hexdigest()
         except ocr.ScanUnavailable as error:
             return jsonify(error=str(error)), 503
         except ocr.ScanError as error:
             return jsonify(error=str(error)), 422
         for item in draft["items"]:
             item["category"] = storage.normalize_category(item.get("category"), item["name"])
+        matches = storage.scan_duplicate_matches(app.config["DATABASE"], draft)
+        if matches:
+            draft["duplicateMatches"] = matches
         return jsonify(draft)
 
     @app.errorhandler(413)
@@ -214,6 +222,26 @@ def create_app(config=None):
             return jsonify(error="invalid_category"), 400
         return jsonify(storage.products(app.config["DATABASE"], request.args.get("q", "")[:160],
                                         comparable=request.args.get("compare") == "1", category=category))
+
+    @app.get("/api/shopping-list")
+    def shopping_list():
+        return jsonify(shopping.shopping_list(app.config["DATABASE"]))
+
+    @app.post("/api/shopping-list/items")
+    @app.put("/api/shopping-list/items/<int:item_id>")
+    def save_shopping_item(item_id=None):
+        try:
+            saved = shopping.save_item(app.config["DATABASE"], request.get_json(silent=True), item_id)
+        except storage.ValidationError as error:
+            return jsonify(error=str(error)), 422
+        if saved is None:
+            return jsonify(error="shopping_item_missing"), 404
+        return jsonify(id=saved), 201 if item_id is None else 200
+
+    @app.delete("/api/shopping-list/items/<int:item_id>")
+    def delete_shopping_item(item_id):
+        shopping.delete_item(app.config["DATABASE"], item_id)
+        return "", 204
 
     @app.get("/api/products/<int:product_id>/prices")
     def prices(product_id):

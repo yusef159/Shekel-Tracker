@@ -482,17 +482,33 @@ time[dir="ltr"] { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 #budget-category-picker { margin-block-start: 8px; }
 #budget-category-select { padding-inline: 5px; }
 #budget-status:empty { margin: 0; }
-.comparison-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-block: 16px 12px; }
+.comparison-summary {
+  --comparison-gap: 10px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--comparison-gap); margin-block: 16px 12px;
+}
+.comparison-months { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--comparison-gap); }
 .comparison-period { padding: 12px 14px; background: var(--paper); border: 1px solid var(--border); border-radius: 13px; }
-.comparison-period:first-child { background: var(--blue-wash); border-color: var(--blue-line); }
+.comparison-month:first-child { background: var(--blue-wash); border-color: var(--blue-line); }
 .comparison-period h3 { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: .9rem; }
+.comparison-month { display: grid; grid-template-rows: minmax(48px, auto) auto 1fr; row-gap: 5px; }
+.comparison-month h3 { align-items: start; min-width: 0; }
+.comparison-month-date { display: grid; gap: 2px; line-height: 1.2; overflow-wrap: anywhere; }
+.comparison-month-date bdi { font-size: .76rem; font-weight: 550; color: var(--muted); }
+.comparison-month .comparison-amount { margin: 0; }
+.comparison-month .comparison-meta { align-content: start; row-gap: 2px; }
+@supports (grid-template-rows: subgrid) {
+  .comparison-month { grid-row: span 3; grid-template-rows: subgrid; }
+}
 .comparison-amount { display: block; margin-block: 3px 5px; font-size: clamp(1.15rem, 2.4vw, 1.85rem); line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .comparison-difference .comparison-amount { color: var(--blue-ink); }
 .comparison-meta { display: flex; flex-wrap: wrap; column-gap: 10px; color: var(--muted); font-size: .78rem; }
-#comparison-month-choice { gap: 6px; max-width: 100%; padding: 5px 8px; color: var(--blue-ink); background: var(--blue-wash); border-color: var(--blue-line); white-space: normal; text-align: start; }
-#comparison-month-choice:hover { border-color: var(--blue-ink); }
-#comparison-month-choice .icon { width: 16px; height: 16px; }
-#comparison-month-choice .date-filter-chevron { margin-inline-start: 3px; }
+#comparison-month-choice {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start;
+  width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 5px; background: none;
+  color: var(--blue-ink); font-weight: inherit; text-align: start;
+}
+#comparison-month-choice:hover .comparison-month-date > span { text-decoration: underline; }
+#comparison-month-choice .icon { width: 16px; height: 16px; margin-block-start: 2px; }
 .comparison-breakdowns { border: 1px solid var(--border); border-radius: 13px; }
 .comparison-breakdowns details + details { border-block-start: 1px solid var(--border); }
 .comparison-breakdowns summary, .saved-receipt-metadata summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 9px 14px; list-style: none; font-size: .9rem; font-weight: 650; cursor: pointer; }
@@ -567,6 +583,51 @@ time[dir="ltr"] { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 .purchase-history ul { margin-block-start: 5px; }
 .purchase-history li { padding: 10px 4px; }
 .purchase-history li + li { border-block-start: 1px solid var(--border); }
+.price-movement { font-weight: 650; }
+.price-movement.price-up { color: var(--field-error); }
+.price-movement.price-down { color: var(--teal-ink); }
+.shopping-page, #shopping-results { display: grid; gap: 14px; min-width: 0; }
+.shopping-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; }
+.shopping-form label { display: grid; gap: 4px; color: var(--muted); font-size: .83rem; }
+.shopping-name, .shopping-matches, #shopping-match-status, .shopping-form .shopping-actions { grid-column: 1 / -1; }
+.shopping-matches { display: grid; gap: 4px; max-block-size: 225px; overflow-y: auto; }
+.shopping-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+.shopping-items, .shopping-stop ul, .shopping-store ul { list-style: none; margin: 0; padding: 0; }
+.shopping-items > li {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px;
+  padding-block: 5px; border-block-end: 1px solid var(--border);
+}
+.shopping-items > li:first-child { margin-block-start: 10px; border-block-start: 1px solid var(--border); }
+.shopping-items label { display: flex; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
+.shopping-items input { flex: none; margin: 0; accent-color: var(--primary); }
+.shopping-items label:has(:checked) span { text-decoration: line-through; color: var(--muted); }
+.shopping-best { border-color: var(--teal-line); }
+.shopping-best > .shopping-heading > strong { color: var(--teal-ink); font-size: 1.25rem; }
+.shopping-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere; }
+.shopping-stop { margin-block-start: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--item); }
+.shopping-stop h3, .shopping-store h3 { font-size: .94rem; }
+.shopping-stop li { padding-block-start: 6px; }
+.shopping-savings { color: var(--teal-ink); font-weight: 700; }
+.shopping-gap { margin-block-start: 4px; color: var(--amber-ink); font-size: .85rem; overflow-wrap: anywhere; }
+.shopping-store { margin-block-start: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; }
+.shopping-store > summary {
+  display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  gap: 6px 10px; min-height: 52px; padding-block: 5px; overflow-wrap: anywhere;
+}
+.shopping-store > summary > span { min-width: 0; }
+.shopping-store > summary > span:last-child { text-align: end; }
+.shopping-store > summary > span:first-child::before { content: "▸"; color: var(--link); margin-inline-end: 5px; }
+[dir=rtl] .shopping-store > summary > span:first-child::before { content: "◂"; }
+.shopping-store[open] > summary > span:first-child::before { content: "▾"; }
+.shopping-store > summary small { display: block; color: var(--muted); font-size: .76rem; }
+.shopping-rank { color: var(--link); font-weight: 700; }
+.shopping-store-item { padding-block: 8px; border-block-start: 1px solid var(--border); }
+.shopping-evidence { display: grid; gap: 3px; margin-block-start: 4px; color: var(--muted); font-size: .82rem; }
+.shopping-evidence .price-movement { font-size: inherit; }
+.shopping-history { margin-block-start: 3px; }
+.shopping-history summary { cursor: pointer; color: var(--link); min-height: 44px; align-content: center; }
+.shopping-history li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 12px; padding-block: 4px; }
+.shopping-history li + li { border-block-start: 1px solid var(--border); }
 .product-links { margin-block-start: 16px; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; }
 .product-links summary { padding-block: 11px; cursor: pointer; color: var(--link); font-weight: 700; }
 .product-links[open] { padding-block-end: 12px; }
@@ -675,8 +736,8 @@ time[dir="ltr"] { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
   .sidebar { width: 100%; border: 0; background: transparent; position: static; padding: 9px 16px; flex-direction: row; align-items: center; justify-content: space-between; padding-block-start: max(9px, env(safe-area-inset-top)); }
   .brand { margin: 0; font-size: 16px; }
   .brand-mark { width: 31px; height: 31px; font-size: 19px; }
-  .navigation { position: fixed; margin: 0; z-index: 3; inset: auto 0 0; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; border-block-start: 1px solid var(--border); background: var(--paper); padding: 5px 10px max(5px, env(safe-area-inset-bottom)); }
-  .navigation a { flex-direction: column; gap: 2px; justify-content: center; padding: 4px 6px; font-size: .72rem; }
+  .navigation { position: fixed; margin: 0; z-index: 3; inset: auto 0 0; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; border-block-start: 1px solid var(--border); background: var(--paper); padding: 5px 6px max(5px, env(safe-area-inset-bottom)); }
+  .navigation a { flex-direction: column; gap: 2px; justify-content: center; padding: 4px 2px; font-size: .72rem; }
   .navigation .add-button { justify-self: center; inline-size: min(48px, 100%); min-block-size: 48px; padding: 0; border-radius: 14px; }
   .navigation .add-button:hover { border-color: var(--focus); }
   .navigation .add-button .icon { width: 24px; height: 24px; }
@@ -690,8 +751,10 @@ time[dir="ltr"] { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
   .metric[data-tone="violet"] strong { font-size: 2.15rem; }
   .metric { min-height: 107px; gap: 8px; }
   .reports { grid-template-columns: 1fr; gap: 10px; }
-  .comparison-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .comparison-summary { --comparison-gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  .comparison-months { grid-column: 1; }
   .comparison-period { padding: 9px; }
+  .comparison-month .comparison-meta { flex-direction: column; }
   .comparison-difference { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; }
   .comparison-difference h3 { min-height: 0; }
   .comparison-difference .comparison-amount { margin: 0; }
@@ -709,7 +772,6 @@ time[dir="ltr"] { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
   h1 { font-size: 1.9rem; }
   .receipt-date-filter { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .receipt-month-choice { grid-column: 1 / -1; }
-  .comparison-period:not(.comparison-difference) h3 { min-height: 56px; }
   #budget-category-picker { grid-template-columns: minmax(0, 1fr); }
 }
 

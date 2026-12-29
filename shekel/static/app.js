@@ -7,7 +7,7 @@ const en = {
   importingReceipt: "Reading your digital receipt…", invalid_import: "Choose a PDF or saved email (.eml), or paste the email text.",
   invalid_pdf_import: "Choose a valid PDF receipt.", invalid_email_import: "Enter receipt email text or choose a saved email with a readable receipt.",
   import_multiple_attachments: "This email has several receipt attachments. Upload each receipt separately.",
-  duplicate_import: "This import may already be saved.", saveImportAnyway: "Save as a separate receipt",
+  duplicate_import: "Possible duplicate. This receipt may already be saved.", saveImportAnyway: "Save as a separate receipt",
   compareProducts: "Compare supermarkets", noComparableProducts: "No products purchased at multiple supermarkets",
   oneComparisonStore: "1 store", comparisonStoreCount: "{count} stores",
   oneProductPurchase: "1 purchase", productPurchaseCount: "{count} purchases",
@@ -29,6 +29,27 @@ const en = {
   invalid_alert_settings: "Use a percentage from 1 to 100 and a purchase count from 2 to 30.",
   newPriceAlerts: "New price alerts", showAllPriceAlerts: "Show older alerts",
   overview: "Overview", receipts: "Receipts", products: "Products", navigation: "Navigation",
+  shopping: "Shopping list", shoppingNav: "List", shoppingProduct: "Product name or barcode",
+  shoppingQuantity: "Quantity", shoppingUnit: "Unit", shoppingKg: "Kilograms",
+  shoppingAdd: "Add to list", shoppingEdit: "Edit item", shoppingSave: "Save item",
+  shoppingRemove: "Remove item", shoppingMatched: "Using receipt history",
+  shoppingNoMatch: "Choose a matching product to use its receipt prices.",
+  shoppingEmpty: "Add items to compare stores.", shoppingDone: "All items are checked.",
+  shoppingLoading: "Loading the shopping list…", shoppingCheapest: "Cheapest basket",
+  shoppingPartial: "Partial basket estimate", shoppingNoEstimate: "No recent prices for these items.",
+  shoppingOneStop: "Best one-stop option", shoppingSavings: "Save {amount} by splitting the basket",
+  shoppingNoOneStop: "No store has a recent price for every item.",
+  shoppingMissing: "No recent price", shoppingStale: "Latest price is older than 60 days",
+  shoppingCoverage: "{covered} of {total} items priced", shoppingRank: "Store ranking",
+  shoppingNoStores: "Save receipts to compare stores.",
+  shoppingBasis: "Estimates use saved receipts and include item discounts. Stock and today’s prices can vary.",
+  shoppingLatest: "Latest price paid", shoppingEstimate: "Estimated unit price", shoppingRange: "Observed range",
+  shoppingSingleDate: "Only one purchase date recorded",
+  shoppingSamePrice: "Same estimate at {stores}", shoppingPriceHistory: "Price history",
+  shoppingIncreased: "Up", shoppingDecreased: "Down", shoppingUnchanged: "Unchanged",
+  invalid_shopping_item: "Enter a product name and unit.",
+  invalid_shopping_quantity: "Use a positive whole number for pieces or up to three decimals for kilograms.",
+  shopping_item_missing: "This list item has been removed.",
   settings: "Settings", displaySettings: "Display", languageLabel: "Language", appearance: "Appearance",
   settingsLoadError: "Shared settings could not be loaded.", settingsSaveError: "The setting could not be saved.",
   lightMode: "Light mode", darkMode: "Dark mode",
@@ -155,7 +176,7 @@ const he = {
   importingReceipt: "הקבלה הדיגיטלית נקראת…", invalid_import: "יש לבחור קובץ PDF או הודעת דוא״ל שמורה (.eml), או להדביק את תוכן ההודעה.",
   invalid_pdf_import: "יש לבחור קבלה בקובץ PDF תקין.", invalid_email_import: "יש להזין טקסט קבלה או לבחור הודעת דוא״ל שמורה שמכילה קבלה.",
   import_multiple_attachments: "בהודעה מצורפים כמה מסמכים. יש להעלות כל קבלה בנפרד.",
-  duplicate_import: "ייתכן שהקבלה המיובאת כבר שמורה.", saveImportAnyway: "שמירה כקבלה נפרדת",
+  duplicate_import: "ייתכן שזו כפילות. הקבלה הזו אולי כבר שמורה.", saveImportAnyway: "שמירה כקבלה נפרדת",
   compareProducts: "השוואת סופרמרקטים", noComparableProducts: "לא נמצאו מוצרים שנקנו ביותר מסופרמרקט אחד",
   oneComparisonStore: "חנות אחת", comparisonStoreCount: "{count} חנויות",
   oneProductPurchase: "קנייה אחת", productPurchaseCount: "{count} קניות",
@@ -177,6 +198,27 @@ const he = {
   invalid_alert_settings: "יש להזין אחוז בין 1 ל־100 ומספר קניות בין 2 ל־30.",
   newPriceAlerts: "התראות מחיר חדשות", showAllPriceAlerts: "הצגת התראות קודמות",
   overview: "סקירה", receipts: "קבלות", products: "מוצרים", navigation: "ניווט",
+  shopping: "רשימת קניות", shoppingNav: "רשימה", shoppingProduct: "שם מוצר או ברקוד",
+  shoppingQuantity: "כמות", shoppingUnit: "יחידת מידה", shoppingKg: "קילוגרמים",
+  shoppingAdd: "הוספה לרשימה", shoppingEdit: "עריכת פריט", shoppingSave: "שמירת פריט",
+  shoppingRemove: "הסרת פריט", shoppingMatched: "מבוסס על היסטוריית הקבלות",
+  shoppingNoMatch: "כדי להשתמש במחירי הקבלות, יש לבחור מוצר תואם.",
+  shoppingEmpty: "אפשר להוסיף פריטים כדי להשוות בין חנויות.", shoppingDone: "כל הפריטים סומנו.",
+  shoppingLoading: "רשימת הקניות נטענת…", shoppingCheapest: "הסל הזול ביותר",
+  shoppingPartial: "אומדן לסל חלקי", shoppingNoEstimate: "אין מחירים עדכניים לפריטים האלה.",
+  shoppingOneStop: "האפשרות הזולה בחנות אחת", shoppingSavings: "חיסכון של {amount} בפיצול הקנייה",
+  shoppingNoOneStop: "אין חנות עם מחיר עדכני לכל הפריטים.",
+  shoppingMissing: "אין מחיר עדכני", shoppingStale: "המחיר האחרון נרשם לפני יותר מ־60 יום",
+  shoppingCoverage: "מחיר זמין ל־{covered} מתוך {total} פריטים", shoppingRank: "דירוג חנויות",
+  shoppingNoStores: "אפשר לשמור קבלות כדי להשוות בין חנויות.",
+  shoppingBasis: "האומדנים מבוססים על קבלות שמורות וכוללים הנחות לפריט. המחירים והמלאי עשויים להשתנות.",
+  shoppingLatest: "המחיר האחרון ששולם", shoppingEstimate: "מחיר משוער ליחידה", shoppingRange: "טווח מחירים שנרשם",
+  shoppingSingleDate: "נרשמה קנייה בתאריך אחד בלבד",
+  shoppingSamePrice: "אותו אומדן גם ב־{stores}", shoppingPriceHistory: "היסטוריית מחירים",
+  shoppingIncreased: "עלייה", shoppingDecreased: "ירידה", shoppingUnchanged: "ללא שינוי",
+  invalid_shopping_item: "יש להזין שם מוצר ויחידת מידה.",
+  invalid_shopping_quantity: "יש להזין מספר שלם חיובי ליחידות, או עד שלוש ספרות אחרי הנקודה לקילוגרמים.",
+  shopping_item_missing: "הפריט הזה הוסר מהרשימה.",
   settings: "הגדרות", displaySettings: "תצוגה", languageLabel: "שפה", appearance: "ערכת צבעים",
   settingsLoadError: "לא ניתן היה לטעון את ההגדרות המשותפות.", settingsSaveError: "לא ניתן היה לשמור את ההגדרה.",
   lightMode: "מצב בהיר", darkMode: "מצב כהה",
@@ -896,19 +938,27 @@ function comparisonSummary(comparison, total) {
   const currentAverage = currentTrips ? Math.round(total / currentTrips) : 0;
   const previousAverage = previousTrips ? Math.round(previousTotal / previousTrips) : 0;
   const tripDifference = currentTrips - previousTrips;
+  const monthLabel = (iso) => {
+    const parts = monthFormat.formatToParts(new Date(`${iso}-01T00:00:00Z`));
+    const label = parts.find(({type}) => type === "month").value;
+    const year = parts.find(({type}) => type === "year").value;
+    return `<span class="comparison-month-date"><span>${label}</span><bdi>${year}</bdi></span>`;
+  };
   return `<div class="comparison-summary">
-      <div class="comparison-period">
-        <h3>${showMonth(month)}</h3>
-        <strong class="comparison-amount">${money(total)}</strong>
-        ${periodStats(currentTrips, currentAverage)}
-      </div>
-      <div class="comparison-period">
-        <h3><button type="button" id="comparison-month-choice" class="button" data-month="${compared}"
-          aria-haspopup="dialog" aria-controls="month-picker" aria-label="${t("compareWith")} · ${showMonth(compared)}">
-          ${icon("calendar")}<span>${showMonth(compared)}</span><span class="date-filter-chevron" aria-hidden="true"></span>
-        </button></h3>
-        <strong class="comparison-amount">${money(previousTotal)}</strong>
-        ${periodStats(previousTrips, previousAverage)}
+      <div class="comparison-months">
+        <div class="comparison-period comparison-month">
+          <h3>${monthLabel(month)}</h3>
+          <strong class="comparison-amount">${money(total)}</strong>
+          ${periodStats(currentTrips, currentAverage)}
+        </div>
+        <div class="comparison-period comparison-month">
+          <h3><button type="button" id="comparison-month-choice" data-month="${compared}"
+            aria-haspopup="dialog" aria-controls="month-picker" aria-label="${t("compareWith")} · ${showMonth(compared)}">
+            ${monthLabel(compared)}${icon("calendar")}
+          </button></h3>
+          <strong class="comparison-amount">${money(previousTotal)}</strong>
+          ${periodStats(previousTrips, previousAverage)}
+        </div>
       </div>
       <div class="comparison-period comparison-difference">
         <h3>${t("change")}</h3>
@@ -1139,11 +1189,262 @@ async function dismissLinkSuggestion(button) {
   }
 }
 
+function shoppingRecommendation({items, stores, recommendation}) {
+  const active = items.filter((item) => !item.checked);
+  if (!active.length) return `<p class="hint">${t(items.length ? "shoppingDone" : "shoppingEmpty")}</p>`;
+  const byId = new Map(active.map((item) => [item.id, item]));
+  const byStore = new Map(stores.map((store) => [store.key, store.name]));
+  const {total, missing, stops, one_stop, one_stop_total, savings} = recommendation;
+  const storeNames = (keys) => keys.map((key) => bdi(byStore.get(key))).join(" · ");
+  return `<section class="card shopping-best" aria-labelledby="shopping-best-title">
+      <div class="shopping-heading"><h2 id="shopping-best-title">${t(missing.length ? "shoppingPartial" : "shoppingCheapest")}</h2>
+        ${total === null ? "" : `<strong>${money(total)}</strong>`}</div>
+      <p class="hint">${t("shoppingBasis")}</p>
+      ${total === null ? `<p class="hint">${t("shoppingNoEstimate")}</p>` : ""}
+      ${stops.map((stop) => `<section class="shopping-stop">
+        <div class="shopping-heading"><h3>${bdi(byStore.get(stop.store))}</h3><strong>${money(stop.total)}</strong></div>
+        <ul>${stop.items.map((line) => `<li>
+          <div class="shopping-heading"><span>${bdi(byId.get(line.item_id).name)} · ${shoppingMeasure(byId.get(line.item_id))}</span>
+            <span>${money(line.subtotal)}</span></div>
+          ${line.tied_stores.length ? `<p class="hint">${t("shoppingSamePrice").replace("{stores}", storeNames(line.tied_stores))}</p>` : ""}
+        </li>`).join("")}</ul>
+      </section>`).join("")}
+      ${missing.length ? `<p class="shopping-gap">${t("shoppingMissing")} · ${missing.map((id) => bdi(byId.get(id).name)).join(" · ")}</p>` : ""}
+      ${one_stop.length && (savings > 0 || one_stop.length > 1) ? `<div class="shopping-stop">
+        <div class="shopping-heading"><h3>${t("shoppingOneStop")}</h3><strong>${money(one_stop_total)}</strong></div>
+        <p>${storeNames(one_stop)}</p>
+        ${savings > 0 ? `<p class="shopping-savings">${t("shoppingSavings").replace("{amount}", money(savings))}</p>` : ""}
+      </div>` : ""}
+      ${!one_stop.length && stores.length ? `<p class="hint">${t("shoppingNoOneStop")}</p>` : ""}
+    </section>
+    <section class="card" aria-labelledby="shopping-rank-title">
+      <h2 id="shopping-rank-title">${t("shoppingRank")}</h2>
+      ${stores.length ? stores.map((store) => `
+        <details class="shopping-store">
+          <summary>
+            <span>${store.rank ? `<span class="shopping-rank">${countFormat.format(store.rank)}.</span> ` : ""}<strong>${bdi(store.name)}</strong>
+              <small>${t("shoppingCoverage").replace("{covered}", countFormat.format(store.covered)).replace("{total}", countFormat.format(active.length))}</small>
+            </span>
+            <span>${store.total === null ? `<small>${t("shoppingMissing")}</small>`
+              : `<strong>${money(store.total)}</strong>${store.complete ? "" : `<small>${t("shoppingPartial")}</small>`}`}</span>
+          </summary>
+          <ul>${store.items.map((entry) => shoppingStoreItem(byId.get(entry.item_id), entry)).join("")}</ul>
+        </details>`).join("") : `<p class="hint">${t("shoppingNoStores")}</p>`}
+    </section>`;
+}
+
+function shoppingMeasure(item) {
+  return `${bdi(countFormat.format(Number(item.quantity)))} ${t(item.unit === "kg" ? "kgShort" : "pieces")}`;
+}
+
+function priceMovement(change) {
+  if (change == null) return "";
+  if (!change) return `<small>${t("shoppingUnchanged")}</small>`;
+  const decrease = change < 0;
+  return `<small class="price-movement ${decrease ? "price-down" : "price-up"}">
+    <span aria-hidden="true">${decrease ? "↓" : "↑"}</span>
+    ${t(decrease ? "shoppingDecreased" : "shoppingIncreased")} ${money(Math.abs(change))}
+  </small>`;
+}
+
+function shoppingStoreItem(item, {price, subtotal}) {
+  return `<li class="shopping-store-item">
+    <div class="shopping-heading"><strong>${bdi(item.name)} · ${shoppingMeasure(item)}</strong>
+      ${subtotal === null ? "" : `<strong>${money(subtotal)}</strong>`}</div>
+    ${price ? `<div class="shopping-evidence">
+      <span>${t("shoppingLatest")} · ${money(price.latest.rate)} ${comparisonUnit(item.unit)} · ${showDate(price.latest.date)}</span>
+      ${priceMovement(price.latest.change)}
+      ${price.stale ? `<span class="shopping-gap">${t("shoppingStale")}</span>` : `<span>${t("shoppingEstimate")} · ${money(price.estimate)} ${comparisonUnit(item.unit)}</span>`}
+      ${price.days === 1 ? `<span>${t("shoppingSingleDate")}</span>` : ""}
+      <span>${t("shoppingRange")} · ${money(price.minimum)} – ${money(price.maximum)} ${comparisonUnit(item.unit)}</span>
+      <details class="shopping-history"><summary>${t("shoppingPriceHistory")}</summary>
+        <ul>${price.history.map((entry) => `<li><span>${showDate(entry.date)} · ${money(entry.rate)} ${comparisonUnit(item.unit)}</span>
+          ${priceMovement(entry.change)}</li>`).join("")}</ul>
+      </details>
+    </div>` : `<p class="shopping-gap">${t(item.matched ? "shoppingMissing" : "shoppingNoMatch")}</p>`}
+  </li>`;
+}
+
+async function mountShopping(container) {
+  container.innerHTML = `<div class="shopping-page">
+    <section class="card">
+      <form class="shopping-form" id="shopping-form">
+        <label class="shopping-name">${t("shoppingProduct")}
+          <input name="itemName" maxlength="160" dir="auto" autocomplete="off" required aria-controls="shopping-matches"></label>
+        <div class="shopping-matches" id="shopping-matches" hidden></div>
+        <p id="shopping-match-status" class="hint" role="status" hidden></p>
+        <label>${t("shoppingQuantity")}<input name="quantity" type="number" dir="ltr" min="1" max="100000" step="1" value="1" required></label>
+        <label>${t("shoppingUnit")}<select name="unit"><option value="piece">${t("pieces")}</option>
+          <option value="kg">${t("shoppingKg")}</option></select></label>
+        <div class="shopping-actions"><button class="button primary" type="submit">${t("shoppingAdd")}</button>
+          <button class="button secondary" id="shopping-cancel" type="button" hidden>${t("cancel")}</button></div>
+      </form>
+      <p id="shopping-error" class="error" role="alert" hidden></p>
+      <ul id="shopping-items" class="shopping-items"></ul>
+    </section>
+    <div id="shopping-results"><p class="hint" role="status">${t("shoppingLoading")}</p></div>
+  </div>`;
+  const form = $("shopping-form");
+  const {itemName, quantity, unit} = form.elements;
+  const matches = $("shopping-matches");
+  const list = $("shopping-items");
+  const results = $("shopping-results");
+  const error = $("shopping-error");
+  const cancel = $("shopping-cancel");
+  let items = [];
+  let productId = null;
+  let editId;
+  let search;
+  let searchTimer;
+  let busy = false;
+
+  function updateUnit() {
+    quantity.step = quantity.min = unit.value === "kg" ? ".001" : "1";
+  }
+
+  function clearMatches() {
+    clearTimeout(searchTimer);
+    search?.abort();
+    matches.replaceChildren();
+    matches.hidden = true;
+  }
+
+  function resetForm() {
+    editId = undefined;
+    productId = null;
+    form.reset();
+    updateUnit();
+    clearMatches();
+    message($("shopping-match-status"));
+    form.querySelector("[type=submit]").textContent = t("shoppingAdd");
+    cancel.hidden = true;
+  }
+
+  async function refresh() {
+    const data = await api("/api/shopping-list");
+    if (!form.isConnected) return;
+    items = data.items;
+    list.innerHTML = items.map((item) => `<li data-shopping-id="${item.id}">
+      <label><input type="checkbox" ${item.checked ? "checked" : ""}>
+        <span><strong>${bdi(item.name)}</strong> · ${shoppingMeasure(item)}</span></label>
+      <div class="shopping-actions">
+        <button type="button" class="link-button" data-shopping-edit>${t("shoppingEdit")}</button>
+        <button type="button" class="link-button" data-shopping-remove>${t("shoppingRemove")}</button>
+      </div>
+    </li>`).join("");
+    results.innerHTML = shoppingRecommendation(data);
+  }
+
+  async function mutate(action, after) {
+    if (busy) return false;
+    busy = true;
+    list.inert = form.inert = true;
+    message(error);
+    try {
+      await action();
+      if (form.isConnected) after?.();
+      await refresh();
+      return true;
+    } catch (failure) {
+      if (form.isConnected) message(error, failure.message);
+      return false;
+    } finally {
+      busy = false;
+      list.inert = form.inert = false;
+    }
+  }
+
+  itemName.addEventListener("input", () => {
+    productId = null;
+    message($("shopping-match-status"));
+    clearMatches();
+    const query = itemName.value.trim();
+    if (!query) return;
+    searchTimer = setTimeout(async () => {
+      const controller = search = new AbortController();
+      try {
+        const products = await api(`/api/products?${new URLSearchParams({q: query})}`, {signal: controller.signal});
+        if (!form.isConnected || controller.signal.aborted) return;
+        matches.hidden = !products.length;
+        matches.innerHTML = products.slice(0, 8).map((product) => `<button type="button" class="product-link-option"
+          data-match-id="${product.id}" data-match-name="${escapeHTML(product.name)}">
+          <strong>${bdi(product.name)}</strong><small>${t(safeCategory(product.category))}
+          ${product.barcode ? `· ${bdi(product.barcode)}` : ""}</small></button>`).join("");
+      } catch (failure) {
+        if (form.isConnected && !controller.signal.aborted) message(error, failure.message);
+      }
+    }, 180);
+  });
+  matches.addEventListener("click", (event) => {
+    const match = event.target.closest("[data-match-id]");
+    if (!match) return;
+    productId = Number(match.dataset.matchId);
+    itemName.value = match.dataset.matchName;
+    clearMatches();
+    message($("shopping-match-status"), "shoppingMatched");
+    quantity.focus();
+  });
+  unit.addEventListener("change", updateUnit);
+  cancel.addEventListener("click", () => { resetForm(); itemName.focus(); });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    clearMatches();
+    const id = editId;
+    const data = {name: itemName.value, product_id: productId, quantity: quantity.value, unit: unit.value};
+    void mutate(() => api(id ? `/api/shopping-list/items/${id}` : "/api/shopping-list/items", {
+      method: id ? "PUT" : "POST", headers: {...postHeaders, "Content-Type": "application/json"},
+      body: JSON.stringify(data),
+    }), resetForm).then((saved) => { if (saved && form.isConnected) itemName.focus(); });
+  });
+  list.addEventListener("change", async (event) => {
+    const checkbox = event.target;
+    if (checkbox.type !== "checkbox") return;
+    const id = checkbox.closest("[data-shopping-id]").dataset.shoppingId;
+    const saved = await mutate(() => api(`/api/shopping-list/items/${id}`, {
+      method: "PUT", headers: {...postHeaders, "Content-Type": "application/json"},
+      body: JSON.stringify({checked: checkbox.checked}),
+    }));
+    if (saved) list.querySelector(`[data-shopping-id="${id}"] input`)?.focus();
+    else checkbox.checked = !checkbox.checked;
+  });
+  list.addEventListener("click", async (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const id = Number(button.closest("[data-shopping-id]").dataset.shoppingId);
+    if (button.hasAttribute("data-shopping-remove")) {
+      const saved = await mutate(() => api(`/api/shopping-list/items/${id}`, {method: "DELETE", headers: postHeaders}),
+        () => { if (editId === id) resetForm(); });
+      if (saved && form.isConnected) itemName.focus();
+      return;
+    }
+    const item = items.find((entry) => entry.id === id);
+    resetForm();
+    editId = id;
+    productId = item.product_id;
+    itemName.value = item.name;
+    quantity.value = item.quantity;
+    unit.value = item.unit;
+    updateUnit();
+    if (item.matched) message($("shopping-match-status"), "shoppingMatched");
+    form.querySelector("[type=submit]").textContent = t("shoppingSave");
+    cancel.hidden = false;
+    itemName.focus();
+  });
+  try {
+    await refresh();
+  } catch (failure) {
+    if (form.isConnected) {
+      results.replaceChildren();
+      message(error, failure.message);
+    }
+  }
+}
+
 async function render() {
   const ticket = ++viewCounter;
-  const page = ["receipts", "products", "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
+  const page = ["receipts", "products", "shopping", "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
   $("page-title").textContent = t(page);
-  $("month-toolbar").hidden = page === "products" || page === "settings";
+  $("month-toolbar").hidden = !["overview", "receipts"].includes(page);
   $("receipt-date-filter").hidden = page !== "receipts";
   $("month-control").hidden = page !== "overview";
   $("settings").hidden = page !== "settings";
@@ -1167,6 +1468,10 @@ async function render() {
   $("view").replaceChildren();
   if (page === "settings") {
     void loadAlertSettings();
+    return;
+  }
+  if (page === "shopping") {
+    await mountShopping($("view"));
     return;
   }
   if (page === "products") {
@@ -1486,6 +1791,10 @@ function openReview(draft = {}, notice = "", restoring = false) {
   message($("scan-status"));
   message($("review-status"), reviewNotice);
   validateTotal();
+  if (Array.isArray(draft.duplicateMatches) && draft.duplicateMatches.length) {
+    showImportConfirmation(draft.duplicateMatches);
+    $("import-duplicate").focus();
+  }
   rememberDraft();
   rememberPreview();
 }
@@ -1517,6 +1826,7 @@ function rememberDraft() {
     const receiptId = Number(editor.dataset.editReceipt) || undefined;
     sessionStorage.setItem(draftKey, JSON.stringify({
       ...draft, dateInput: $("date").value, receiptId, hasPhoto: hasSavedPhoto, reviewNotice,
+      duplicateMatches: importConfirmation?.matches,
     }));
   } catch {}
 }
@@ -1748,6 +2058,13 @@ function clearImportConfirmation() {
   $("import-matches").replaceChildren();
 }
 
+function showImportConfirmation(matches) {
+  importConfirmation = {draft: JSON.stringify(collect()), ids: matches.map(({id}) => id), matches};
+  $("import-matches").innerHTML = matches.map((match) =>
+    `<li>${bdi(match.merchant)} · ${showDate(match.purchased_on)} · ${money(match.total)}</li>`).join("");
+  $("import-duplicate").hidden = false;
+}
+
 async function submit(event, acceptImport = false) {
   event.preventDefault();
   if (saving) return;
@@ -1791,10 +2108,8 @@ async function submit(event, acceptImport = false) {
     else render();
   } catch (error) {
     if (error.message === "duplicate_import" && error.matches?.length) {
-      importConfirmation = {draft: JSON.stringify(collect()), ids: error.matches.map(({id}) => id)};
-      $("import-matches").innerHTML = error.matches.map((match) =>
-        `<li>${bdi(match.merchant)} · ${showDate(match.purchased_on)} · ${money(match.total)}</li>`).join("");
-      $("import-duplicate").hidden = false;
+      showImportConfirmation(error.matches);
+      rememberDraft();
     } else {
       message($("editor-error"), error.message);
       $("editor-error").scrollIntoView({block: "nearest"});
@@ -1920,6 +2235,7 @@ function productPrices({history, stores, product}, linkStatus) {
             ${best ? `<span class="best-price-label">${t("lowestPrice")}</span>` : ""}
             <div class="price-store"><strong>${bdi(item.merchant)}</strong><small>${showDate(item.purchased_on)}</small></div>
             <div class="price-value"><strong>${money(item.effective_rate)}</strong>
+              ${item.quantity_unit ? priceMovement(item.rate_change) : ""}
               ${comparable && difference > 0 ? `<small>${t("aboveLowest").replace("{amount}", money(difference))}</small>` : ""}
             </div>
             ${item.recorded_low != null && item.recorded_low < item.effective_rate
@@ -1938,7 +2254,7 @@ function productPrices({history, stores, product}, linkStatus) {
       <small>${showDate(item.purchased_on)} · ${quantityText(item)}</small>${printedRate(item)}</div>
     <div class="price-value"><strong>${money(item.effective_rate)}</strong><small>${rateUnit(item)}</small>
       ${item.discount ? `<small>${t("lineDiscount")} · ${money(item.discount)}</small>` : ""}
-      ${item.quantity_unit && item.rate_change ? `<small>${signedMoney(item.rate_change)} ${t("previousPrice")}</small>` : ""}
+      ${item.quantity_unit ? priceMovement(item.rate_change) : ""}
     </div>
   </li>`).join("")}</ul></section>`;
 }

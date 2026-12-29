@@ -207,6 +207,14 @@ CREATE TABLE IF NOT EXISTS dismissed_comparison_suggestions (
     PRIMARY KEY(left_key, right_key),
     CHECK(left_key < right_key)
 );
+CREATE TABLE IF NOT EXISTS shopping_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    product_key TEXT,
+    quantity TEXT NOT NULL,
+    unit TEXT NOT NULL CHECK(unit IN ('piece','kg')),
+    checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1))
+);
 CREATE TABLE IF NOT EXISTS receipt_metadata (
     receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id),
     data TEXT NOT NULL
@@ -445,7 +453,7 @@ def _import_matches(db, fingerprint, merchant_key, purchased_on, total, discount
         )
 
     imported = [(name, quantity, amount, item_discount, unit, barcode)
-                for name, _, quantity, amount, item_discount, unit, _, barcode in items]
+                for name, _, quantity, amount, item_discount, unit, _, barcode in (items or [])]
     imported_baskets = [basket(imported, use_barcode) for use_barcode in (False, True)]
     for candidate in db.execute(
         """SELECT r.id,r.merchant,r.purchased_on,r.total,r.discount,m.data FROM receipts AS r
@@ -464,7 +472,10 @@ def _import_matches(db, fingerprint, merchant_key, purchased_on, total, discount
         if any(left != right for left, right in numbers):
             continue
         if not any(left and left == right for left, right in numbers):
-            if (candidate["total"], candidate["discount"]) != (total, discount):
+            if items is None or (candidate["total"], candidate["discount"]) != (total, discount):
+                continue
+            old_time, new_time = old.get("purchase_time"), metadata.get("purchase_time")
+            if old_time and new_time and not (old_time.startswith(new_time) or new_time.startswith(old_time)):
                 continue
             lines = db.execute("SELECT name,quantity,amount,discount,quantity_unit,barcode FROM items WHERE receipt_id=?",
                                (candidate["id"],)).fetchall()
@@ -549,28 +560,7 @@ def _receipt_prices(db, receipt):
     }
 
 
-def save(path, draft, *, receipt_id=None, photo=None):
-    if not isinstance(draft, dict):
-        raise ValidationError("invalid_receipt")
-    request_id = draft.get("requestId") if receipt_id is None else None
-    if request_id is not None and (not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)):
-        raise ValidationError("invalid_receipt")
-    imported = draft.get("importFingerprint") if receipt_id is None else None
-    confirmed = draft.get("confirmedImportMatches", []) if receipt_id is None else []
-    if imported is not None and (not isinstance(imported, str) or not re.fullmatch(r"[a-f0-9]{64}", imported)):
-        raise ValidationError("invalid_import")
-    if not isinstance(confirmed, list) or any(type(candidate) is not int or candidate <= 0 for candidate in confirmed):
-        raise ValidationError("invalid_import")
-    merchant = _name(draft.get("merchant"), "invalid_merchant")
-    merchant_key = normalize(merchant)
-    try:
-        purchased_on = date.fromisoformat(draft.get("date")).isoformat()
-    except (ValueError, TypeError) as exc:
-        raise ValidationError("invalid_date") from exc
-    total = _cents(draft.get("total"))
-    discount = _cents(draft.get("discount", 0))
-    metadata = _receipt_metadata(draft.get("metadata"))
-    raw_items = draft.get("items")
+def _receipt_items(raw_items):
     if not isinstance(raw_items, list) or not 1 <= len(raw_items) <= 300:
         raise ValidationError("invalid_items")
     items = []
@@ -600,6 +590,55 @@ def save(path, draft, *, receipt_id=None, photo=None):
         chosen_category = raw.get("category")
         category = chosen_category if chosen_category in (*CATEGORY_NAMES, *LEGACY_CATEGORY_NAMES) else None
         items.append((name, category, str(quantity), amount, line_discount, quantity_unit, unit_price, barcode))
+    return items
+
+
+def scan_duplicate_matches(path, draft):
+    merchant_key = normalize(draft.get("merchant") or "")
+    try:
+        purchased_on = date.fromisoformat(draft.get("date")).isoformat()
+    except (TypeError, ValueError):
+        purchased_on = None
+    try:
+        metadata = _receipt_metadata(draft.get("metadata"))
+    except ValidationError:
+        metadata = {}
+    total = discount = items = None
+    try:
+        total = _cents(draft.get("total"))
+        discount = _cents(draft.get("discount", 0))
+        items = _receipt_items(draft.get("items"))
+    except ValidationError:
+        # Partial OCR can still match a saved receipt number or the original file.
+        pass
+    with connect(path) as db:
+        db.execute("BEGIN")
+        return _import_matches(db, draft["importFingerprint"], merchant_key, purchased_on, total, discount,
+                               metadata, items)
+
+
+def save(path, draft, *, receipt_id=None, photo=None):
+    if not isinstance(draft, dict):
+        raise ValidationError("invalid_receipt")
+    request_id = draft.get("requestId") if receipt_id is None else None
+    if request_id is not None and (not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)):
+        raise ValidationError("invalid_receipt")
+    imported = draft.get("importFingerprint") if receipt_id is None else None
+    confirmed = draft.get("confirmedImportMatches", []) if receipt_id is None else []
+    if imported is not None and (not isinstance(imported, str) or not re.fullmatch(r"[a-f0-9]{64}", imported)):
+        raise ValidationError("invalid_import")
+    if not isinstance(confirmed, list) or any(type(candidate) is not int or candidate <= 0 for candidate in confirmed):
+        raise ValidationError("invalid_import")
+    merchant = _name(draft.get("merchant"), "invalid_merchant")
+    merchant_key = normalize(merchant)
+    try:
+        purchased_on = date.fromisoformat(draft.get("date")).isoformat()
+    except (ValueError, TypeError) as exc:
+        raise ValidationError("invalid_date") from exc
+    total = _cents(draft.get("total"))
+    discount = _cents(draft.get("discount", 0))
+    metadata = _receipt_metadata(draft.get("metadata"))
+    items = _receipt_items(draft.get("items"))
     subtotal = sum(item[3] - item[4] for item in items)
     if discount > subtotal:
         raise ValidationError("invalid_discount")
@@ -725,7 +764,7 @@ def delete_all_data(path):
         db.execute("BEGIN IMMEDIATE")
         # Keep the receipt ID counter so links opened before the reset cannot target new receipts.
         for table in ("items", "receipt_metadata", "save_requests", "receipts", "products",
-                      "comparison_links", "dismissed_comparison_suggestions", "budgets", "preferences"):
+                      "comparison_links", "dismissed_comparison_suggestions", "shopping_items", "budgets", "preferences"):
             db.execute(f"DELETE FROM {table}")
 
 
@@ -1047,7 +1086,8 @@ def prices(path, product_id, summary=False):
             )
             SELECT lines.purchased_on,lines.merchant,lines.merchant_key,lines.quantity,lines.quantity_unit,lines.unit_price,
                 lines.amount,lines.discount,lines.effective_rate,ranked.store_rank,ranked.purchase_rate,
-                lines.effective_rate-ranked.previous_rate AS rate_change,lines.receipt_id
+                lines.effective_rate-ranked.previous_rate AS rate_change,
+                ranked.purchase_rate-ranked.previous_rate AS purchase_rate_change,lines.receipt_id
             FROM lines JOIN ranked ON lines.receipt_id=ranked.receipt_id AND lines.quantity_unit IS ranked.quantity_unit
             ORDER BY lines.purchased_on DESC,lines.id DESC""", {"members": members},
         )
@@ -1075,7 +1115,8 @@ def prices(path, product_id, summary=False):
             stores = []
             for row in latest:
                 store = {"merchant": row["merchant"], "purchased_on": row["purchased_on"],
-                         "quantity_unit": row["quantity_unit"], "effective_rate": row["purchase_rate"]}
+                         "quantity_unit": row["quantity_unit"], "effective_rate": row["purchase_rate"],
+                         "rate_change": row["purchase_rate_change"]}
                 if row["quantity_unit"] is not None:
                     low = lows[(row["merchant_key"], row["quantity_unit"])]
                     store.update(recorded_low=low["purchase_rate"], recorded_low_date=low["purchased_on"])

@@ -105,6 +105,7 @@
       <a href="#receipts" data-nav="receipts" data-tone="rose"><i class="icon receipt"></i><span data-t="receipts">Receipts</span></a>
       <button type="button" class="button primary add-button" id="add" aria-haspopup="dialog" aria-controls="editor" data-aria="add" aria-label="Add receipt"><i class="icon plus" aria-hidden="true"></i><span data-t="add">Add receipt</span></button>
       <a href="#products" data-nav="products" data-tone="teal"><i class="icon box"></i><span data-t="products">Products</span></a>
+      <a href="#shopping" data-nav="shopping" data-tone="teal" aria-label="Shopping list" data-aria="shopping"><i class="icon basket"></i><span data-t="shoppingNav">List</span></a>
       <a href="#settings" data-nav="settings" data-tone="blue"><span class="settings-icon" aria-hidden="true">⚙︎</span><span data-t="settings">Settings</span></a>
     </nav>
   </aside>
@@ -252,6 +253,11 @@
         </button>
       </div>
       <form id="review" novalidate hidden>
+        <div id="import-duplicate" class="error" role="alert" tabindex="-1" hidden>
+          <strong data-t="duplicate_import">Possible duplicate. This receipt may already be saved.</strong>
+          <ul id="import-matches"></ul>
+          <button type="button" class="button secondary" id="save-import-anyway" data-t="saveImportAnyway">Save as a separate receipt</button>
+        </div>
         <div class="review-overview">
           <div id="review-photo"></div>
           <div class="actions review-photo-actions">
@@ -311,11 +317,6 @@
             <div id="validation" class="validation"></div>
           </div>
         </section>
-        <div id="import-duplicate" class="error" role="alert" tabindex="-1" hidden>
-          <strong data-t="duplicate_import">This import may already be saved.</strong>
-          <ul id="import-matches"></ul>
-          <button type="button" class="button secondary" id="save-import-anyway" data-t="saveImportAnyway">Save as a separate receipt</button>
-        </div>
         <div class="form-footer"><button type="submit" class="button primary" id="save"><span class="save-spinner" aria-hidden="true"></span><span id="save-label" data-t="save">Save receipt</span></button></div>
       </form>
       <div id="details" hidden></div>
