@@ -219,6 +219,28 @@ def create_app(config=None):
     def prices(product_id):
         return jsonify(storage.prices(app.config["DATABASE"], product_id, summary=request.args.get("summary") == "1"))
 
+    @app.get("/api/product-link-suggestions")
+    def product_link_suggestions():
+        return jsonify(storage.comparison_suggestions(app.config["DATABASE"]))
+
+    @app.post("/api/product-links")
+    @app.post("/api/product-link-suggestions/dismiss", defaults={"dismiss": True})
+    def link_products(dismiss=False):
+        payload = request.get_json(silent=True)
+        keys = payload.get("keys") if isinstance(payload, dict) else None
+        if (not isinstance(keys, list) or len(keys) != 2
+                or any(not isinstance(key, str) or not key for key in keys) or keys[0] == keys[1]):
+            return jsonify(error="invalid_product_link"), 422
+        action = storage.dismiss_comparison_suggestion if dismiss else storage.link_products
+        if not action(app.config["DATABASE"], *keys):
+            return jsonify(error="product_unavailable"), 404
+        return "", 204
+
+    @app.delete("/api/product-links/<int:link_id>")
+    def unlink_products(link_id):
+        storage.unlink_products(app.config["DATABASE"], link_id)
+        return "", 204
+
     @app.get("/api/price-alerts")
     def price_alerts():
         return jsonify(storage.price_alerts(app.config["DATABASE"]))

@@ -8,7 +8,16 @@ const en = {
   invalid_pdf_import: "Choose a valid PDF receipt.", invalid_email_import: "Enter receipt email text or choose a saved email with a readable receipt.",
   import_multiple_attachments: "This email has several receipt attachments. Upload each receipt separately.",
   duplicate_import: "This import may already be saved.", saveImportAnyway: "Save as a separate receipt",
-  compareProducts: "Compare supermarkets", noComparableProducts: "No products with comparable prices across supermarkets",
+  compareProducts: "Compare supermarkets", noComparableProducts: "No products purchased at multiple supermarkets",
+  oneComparisonStore: "1 store", comparisonStoreCount: "{count} stores",
+  oneProductPurchase: "1 purchase", productPurchaseCount: "{count} purchases",
+  differentPriceUnits: "A best price is shown when two stores use the same known unit.",
+  linkProducts: "Link products", unlinkProducts: "Remove link", confirmProductLink: "Confirm link",
+  suggestedProductLinks: "Possible product matches", reviewProductLink: "Review match", dismissProductLink: "Dismiss",
+  searchProductToLink: "Search by product name or barcode", noProductLinksFound: "No other products found.",
+  confirmSameProduct: "Confirm that these are the same product. Purchases from both groups will appear together.",
+  linkedProducts: "Saved product links", productLinked: "Products linked.", productUnlinked: "Link removed.",
+  invalid_product_link: "Choose another product to link.", product_unavailable: "This product is no longer available.",
   recordedLow: "Historical low", priceAlerts: "Price alerts", noPriceAlerts: "No price changes match your alert settings yet.",
   markPriceAlertsRead: "Mark all as read", notifyWhen: "Notify when prices",
   priceIncreases: "Increase", priceDecreases: "Decrease", priceThreshold: "Minimum change (%)",
@@ -144,7 +153,16 @@ const he = {
   invalid_pdf_import: "יש לבחור קבלה בקובץ PDF תקין.", invalid_email_import: "יש להזין טקסט קבלה או לבחור הודעת דוא״ל שמורה שמכילה קבלה.",
   import_multiple_attachments: "בהודעה מצורפים כמה מסמכים. יש להעלות כל קבלה בנפרד.",
   duplicate_import: "ייתכן שהקבלה המיובאת כבר שמורה.", saveImportAnyway: "שמירה כקבלה נפרדת",
-  compareProducts: "השוואת סופרמרקטים", noComparableProducts: "לא נמצאו מוצרים עם מחירים בני השוואה בין סופרמרקטים",
+  compareProducts: "השוואת סופרמרקטים", noComparableProducts: "לא נמצאו מוצרים שנקנו ביותר מסופרמרקט אחד",
+  oneComparisonStore: "חנות אחת", comparisonStoreCount: "{count} חנויות",
+  oneProductPurchase: "קנייה אחת", productPurchaseCount: "{count} קניות",
+  differentPriceUnits: "המחיר המשתלם ביותר מוצג כששתי חנויות משתמשות באותה יחידת מידה ידועה.",
+  linkProducts: "קישור מוצרים", unlinkProducts: "הסרת קישור", confirmProductLink: "אישור קישור",
+  suggestedProductLinks: "התאמות אפשריות בין מוצרים", reviewProductLink: "בדיקת התאמה", dismissProductLink: "הסתרת הצעה",
+  searchProductToLink: "חיפוש לפי שם מוצר או ברקוד", noProductLinksFound: "לא נמצאו מוצרים נוספים.",
+  confirmSameProduct: "יש לאשר שמדובר באותו מוצר. הקניות משתי הקבוצות יוצגו יחד.",
+  linkedProducts: "קישורי מוצרים שמורים", productLinked: "המוצרים קושרו.", productUnlinked: "הקישור הוסר.",
+  invalid_product_link: "יש לבחור מוצר אחר לקישור.", product_unavailable: "המוצר הזה אינו זמין עוד.",
   recordedLow: "השפל שנרשם", priceAlerts: "התראות מחיר", noPriceAlerts: "עדיין אין שינויי מחיר שמתאימים להגדרות ההתראה.",
   markPriceAlertsRead: "סימון הכול כנקרא", notifyWhen: "שליחת התראה כשהמחירים",
   priceIncreases: "עולים", priceDecreases: "יורדים", priceThreshold: "שינוי מזערי (%)",
@@ -1061,13 +1079,57 @@ async function loadProducts() {
     if (field !== $("product-search") || searchRequest !== controller) return;
     message($("page-error"));
     $("product-list").innerHTML = list.length ? list.map((product) =>
-      `<button class="receipt-row" data-product="${product.id}" data-name="${escapeHTML(product.name)}">
+      `<button class="receipt-row product-row" data-product="${product.id}" data-name="${escapeHTML(product.name)}">
         <span class="metric-icon">${icon("box")}</span><span><b>${bdi(product.name)}</b>
           <small>${t(safeCategory(product.category))}</small></span>
-        <strong>${product.purchases}</strong>${icon("right")}
+        <span class="product-counts"><strong>${comparisonStoreCount(product.store_count)}</strong>
+          <small>${t(product.purchases === 1 ? "oneProductPurchase" : "productPurchaseCount")
+            .replace("{count}", countFormat.format(product.purchases))}</small></span>${icon("right")}
       </button>`).join("") : empty(comparableProducts ? "noComparableProducts" : "noProducts", null, "box");
   } catch (error) {
     if (error.name !== "AbortError" && field === $("product-search")) message($("page-error"), error.message);
+  }
+}
+
+async function loadLinkSuggestions() {
+  const panel = $("product-link-suggestions");
+  if (!panel) return;
+  const ticket = panel.ticket = Symbol();
+  try {
+    const pairs = await api("/api/product-link-suggestions");
+    if (!panel.isConnected || panel.ticket !== ticket) return;
+    panel.hidden = !pairs.length;
+    panel.innerHTML = pairs.length ? `<h3 id="product-link-suggestions-title">${t("suggestedProductLinks")}</h3>
+      <ul>${pairs.map(([left, right]) => `<li>
+        <strong>${bdi(left.name)} ↔ ${bdi(right.name)}</strong>
+        <div class="suggestion-actions">
+          <button type="button" class="button secondary" data-product="${left.id}" data-name="${escapeHTML(left.name)}"
+            data-suggested-match="${right.id}">${t("reviewProductLink")}</button>
+          <button type="button" class="link-button" data-dismiss-suggestion
+            data-left-key="${escapeHTML(left.key)}" data-right-key="${escapeHTML(right.key)}">${t("dismissProductLink")}</button>
+        </div>
+      </li>`).join("")}</ul>` : "";
+  } catch (error) {
+    if (panel.isConnected && panel.ticket === ticket) message($("page-error"), error.message);
+  }
+}
+
+async function dismissLinkSuggestion(button) {
+  button.disabled = true;
+  try {
+    await api("/api/product-link-suggestions/dismiss", {
+      method: "POST", headers: {...postHeaders, "Content-Type": "application/json"},
+      body: JSON.stringify({keys: [button.dataset.leftKey, button.dataset.rightKey]}),
+    });
+    if (!button.isConnected) return;
+    button.closest("li").remove();
+    await loadLinkSuggestions();
+    const next = $("product-link-suggestions")?.querySelector("[data-suggested-match]");
+    (next ?? $("product-search"))?.focus();
+  } catch (error) {
+    if (button.isConnected) message($("page-error"), error.message);
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -1112,6 +1174,7 @@ async function render() {
       </div>
       <button type="button" class="button secondary compare-product-filter" id="compare-products" aria-pressed="${comparableProducts}">
         ${icon("basket")}${t("compareProducts")}</button>
+      <section class="product-link-suggestions" id="product-link-suggestions" aria-labelledby="product-link-suggestions-title" hidden></section>
       <div id="product-list" class="receipt-list"></div></section>`;
     $("product-search").addEventListener("input", loadProducts);
     const categoryFilter = $("product-category");
@@ -1125,7 +1188,7 @@ async function render() {
       event.currentTarget.setAttribute("aria-pressed", String(comparableProducts));
       loadProducts();
     });
-    await loadProducts();
+    await Promise.all([loadProducts(), loadLinkSuggestions()]);
     return;
   }
   try {
@@ -1225,6 +1288,8 @@ function selectReceiptMonth(value) {
 function resetEditor() {
   $("details").ticket = undefined;
   $("details").receipt = undefined;
+  $("details").productId = undefined;
+  $("details").productReport = undefined;
   delete editor.dataset.savedReceipt;
   delete editor.dataset.editReceipt;
   delete editor.dataset.productPrices;
@@ -1801,21 +1866,47 @@ function savedReceipt(receipt) {
   </div>`;
 }
 
-function productPrices({history, stores}) {
+const comparisonStoreCount = (count) => t(count === 1 ? "oneComparisonStore" : "comparisonStoreCount")
+  .replace("{count}", countFormat.format(count));
+const comparisonUnit = (unit) => t({piece: "perPiece", kg: "perKg"}[unit] ?? "unknownUnit");
+const productReportPath = (id) => `/api/products/${id}/prices?summary=1`;
+
+function productLinkPanel(product, status) {
+  return `<details class="product-links" id="product-links" ${status ? "open" : ""}>
+    <summary>${t("linkProducts")}</summary>
+    ${product.links.length ? `<h4>${t("linkedProducts")}</h4>
+      <ul class="product-link-list">${product.links.map(({id, left_name, right_name}) => `<li>
+        <span>${bdi(left_name)} ↔ ${bdi(right_name)}</span>
+        <button type="button" class="link-button" data-unlink-product="${id}">${t("unlinkProducts")}</button>
+      </li>`).join("")}</ul>` : ""}
+    <form id="product-link-search">
+      <input name="query" type="search" maxlength="160" dir="auto" required
+        aria-label="${t("searchProductToLink")}" placeholder="${t("searchProductToLink")}">
+      <button class="button secondary" type="submit">${t("search")}</button>
+    </form>
+    <p id="product-link-error" class="error" role="alert" hidden></p>
+    <p id="product-link-status" class="hint" role="status" ${status ? "" : "hidden"}>${status ? t(status) : ""}</p>
+    <div id="product-link-results"></div>
+    <div id="product-link-confirmation"></div>
+  </details>`;
+}
+
+function productPrices({history, stores, product}, linkStatus) {
   if (!history.length) return empty("noPrices", null, "chart");
-  const units = [
-    {unit: "piece", label: "perPiece"}, {unit: "kg", label: "perKg"}, {unit: null, label: "unknownUnit"},
-  ];
+  const units = ["piece", "kg", null];
+  const canRank = units.some((unit) => unit !== null && stores.filter((row) => row.quantity_unit === unit).length > 1);
   return `<section class="price-comparison" aria-labelledby="store-comparison-title">
     <h3 id="store-comparison-title">${t("latestPrices")}</h3>
     <p class="hint">${t("priceHint")}</p>
-    ${units.map(({unit, label}) => {
+    ${product ? `<p class="hint">${comparisonStoreCount(product.store_count)}
+      ${product.store_count > 1 && !canRank ? `· ${t("differentPriceUnits")}` : ""}</p>` : ""}
+    ${units.map((unit) => {
       const rows = stores.filter((row) => row.quantity_unit === unit)
         .sort((a, b) => a.effective_rate - b.effective_rate || a.merchant.localeCompare(b.merchant));
       if (!rows.length) return "";
       const comparable = unit !== null && rows.length > 1;
       const lowest = rows[0].effective_rate;
-      return `<div class="store-price-group"><h4>${t(label)}</h4>
+      return `<div class="store-price-group"><h4>${comparisonUnit(unit)}</h4>
         <ul class="store-price-list">${rows.map((item) => {
           const difference = item.effective_rate - lowest;
           const best = comparable && difference === 0;
@@ -1833,6 +1924,7 @@ function productPrices({history, stores}) {
       </div>`;
     }).join("")}
   </section>
+  ${product ? productLinkPanel(product, linkStatus) : ""}
   <section class="purchase-history" aria-labelledby="purchase-history-title">
     <h3 id="purchase-history-title">${t("history")}</h3>
     <ul>${history.map((item) => `<li>
@@ -1845,6 +1937,13 @@ function productPrices({history, stores}) {
   </li>`).join("")}</ul></section>`;
 }
 
+function renderProductReport(target, report, status) {
+  target.productReport = report;
+  if (report.product) $("editor-title").textContent = report.product.name;
+  target.innerHTML = productPrices(report, status);
+  if (status) $("product-links")?.querySelector("summary").focus();
+}
+
 async function showDetails(button) {
   const isReceipt = Boolean(button.dataset.receipt);
   openEditor(isReceipt ? t("receipts") : t("history"));
@@ -1855,7 +1954,7 @@ async function showDetails(button) {
   target.ticket = ticket;
   try {
     const result = isReceipt ? await api(`/api/receipts/${button.dataset.receipt}`) :
-      await api(`/api/products/${button.dataset.product}/prices?summary=1`);
+      await api(productReportPath(button.dataset.product));
     if (!editor.open || target.ticket !== ticket) return;
     if (isReceipt) {
       target.receipt = result;
@@ -1866,12 +1965,112 @@ async function showDetails(button) {
         showReceiptPhoto(receiptPhotoURL(result.id));
       }
     } else {
+      target.productId = Number(button.dataset.product);
       $("editor-title").textContent = button.dataset.name;
-      target.innerHTML = productPrices(result);
+      renderProductReport(target, result);
     }
     target.hidden = false;
+    if (button.dataset.suggestedMatch && result.product) {
+      $("product-links").open = true;
+      void previewProductLink(button.dataset.suggestedMatch);
+    }
   } catch (error) {
     if (editor.open && target.ticket === ticket) message($("editor-error"), error.message);
+  }
+}
+
+async function searchProductsToLink(event) {
+  event.preventDefault();
+  const form = event.target;
+  const query = form.elements.query.value.trim();
+  if (!query) return;
+  const panel = $("product-links");
+  const ticket = panel.ticket = Symbol();
+  $("product-link-results").replaceChildren();
+  $("product-link-confirmation").replaceChildren();
+  message($("product-link-error"));
+  message($("product-link-status"));
+  try {
+    const params = new URLSearchParams({q: query});
+    const products = await api(`/api/products?${params}`);
+    if (!panel.isConnected || panel.ticket !== ticket) return;
+    const current = $("details").productReport.product;
+    const options = products.filter((product) => product.id !== current.id);
+    if (!options.length) {
+      message($("product-link-status"), "noProductLinksFound");
+      return;
+    }
+    $("product-link-results").innerHTML = options.map((product) => `
+      <button type="button" class="product-link-option" data-product-candidate="${product.id}">
+        <strong>${bdi(product.name)}</strong>
+        <small>${comparisonStoreCount(product.store_count)}${product.barcode ? ` · ${bdi(product.barcode)}` : ""}</small>
+      </button>`).join("");
+  } catch (error) {
+    if (panel.isConnected && panel.ticket === ticket) message($("product-link-error"), error.message);
+  }
+}
+
+function groupLinkPreview({product, stores}) {
+  const rows = new Map();
+  for (const {merchant, quantity_unit} of stores) {
+    if (!rows.has(merchant)) rows.set(merchant, []);
+    rows.get(merchant).push(comparisonUnit(quantity_unit));
+  }
+  return `<div class="product-link-preview">
+    <strong>${product.names.map(bdi).join(" · ")}</strong>
+    ${product.barcodes.length ? `<small>${t("barcode")} · ${product.barcodes.map(bdi).join(" · ")}</small>` : ""}
+    <ul>${[...rows].map(([store, units]) => `<li>${bdi(store)} · ${units.join(" / ")}</li>`).join("")}</ul>
+  </div>`;
+}
+
+async function previewProductLink(id) {
+  const panel = $("product-links");
+  const ticket = panel.ticket = Symbol();
+  $("product-link-confirmation").replaceChildren();
+  message($("product-link-error"));
+  try {
+    const candidate = await api(productReportPath(id));
+    if (!panel.isConnected || panel.ticket !== ticket) return;
+    const current = $("details").productReport;
+    if (!candidate.product || candidate.product.id === current.product.id) {
+      message($("product-link-error"), "invalid_product_link");
+      return;
+    }
+    $("product-link-confirmation").innerHTML = `<p>${t("confirmSameProduct")}</p>
+      <div class="product-link-previews">${groupLinkPreview(current)}${groupLinkPreview(candidate)}</div>
+      <button type="button" class="button primary" data-confirm-product-link="${escapeHTML(candidate.product.key)}">${t("confirmProductLink")}</button>`;
+    $("product-link-confirmation").querySelector("button").focus();
+  } catch (error) {
+    if (panel.isConnected && panel.ticket === ticket) message($("product-link-error"), error.message);
+  }
+}
+
+async function changeProductLink({candidateKey, unlinkId}) {
+  const target = $("details");
+  const productId = target.productId;
+  const panel = $("product-links");
+  const ticket = panel.ticket = Symbol();
+  panel.inert = true;
+  message($("product-link-error"));
+  try {
+    if (unlinkId) {
+      await api(`/api/product-links/${unlinkId}`, {method: "DELETE", headers: postHeaders});
+    } else {
+      await api("/api/product-links", {
+        method: "POST", headers: {...postHeaders, "Content-Type": "application/json"},
+        body: JSON.stringify({keys: [target.productReport.product.key, candidateKey]}),
+      });
+    }
+    const report = await api(productReportPath(productId));
+    if (panel.isConnected && panel.ticket === ticket) {
+      renderProductReport(target, report, unlinkId ? "productUnlinked" : "productLinked");
+    }
+    void loadProducts();
+    void loadLinkSuggestions();
+  } catch (error) {
+    if (panel.isConnected && panel.ticket === ticket) message($("product-link-error"), error.message);
+  } finally {
+    panel.inert = false;
   }
 }
 
@@ -1921,10 +2120,20 @@ function editSavedReceipt(receipt) {
 }
 
 $("details").addEventListener("click", (event) => {
+  const candidate = event.target.closest("[data-product-candidate]");
+  const confirm = event.target.closest("[data-confirm-product-link]");
+  const unlink = event.target.closest("[data-unlink-product]");
+  if (candidate) void previewProductLink(candidate.dataset.productCandidate);
+  if (confirm || unlink) void changeProductLink({
+    candidateKey: confirm?.dataset.confirmProductLink, unlinkId: unlink?.dataset.unlinkProduct,
+  });
   const receipt = $("details").receipt;
   if (!receipt) return;
   if (event.target.closest("[data-edit-receipt]")) editSavedReceipt(receipt);
   if (event.target.closest("[data-delete-receipt]")) confirmDeletion(receipt);
+});
+$("details").addEventListener("submit", (event) => {
+  if (event.target.id === "product-link-search") void searchProductsToLink(event);
 });
 $("details").addEventListener("toggle", (event) => {
   if (event.target.id !== "saved-receipt-metadata" || !event.target.isConnected) return;
@@ -2044,6 +2253,7 @@ $("view").addEventListener("click", (event) => {
   if (event.target.closest("[data-all-receipts]")) receiptMonth = null;
   const button = event.target.closest("button");
   if (button?.matches("[data-receipt], [data-product]")) showDetails(button);
+  if (button?.hasAttribute("data-dismiss-suggestion")) void dismissLinkSuggestion(button);
   if (button?.id === "comparison-month-choice") openMonthPicker(button);
   if (button?.id === "edit-budget") openBudgetDialog(button);
   if (button?.id === "more-price-alerts") void loadPriceAlerts(true);
