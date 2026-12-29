@@ -102,6 +102,22 @@ def _open_photo(payload):
         raise ScanError("image_format") from error
 
 
+def compact_receipt_photo(payload):
+    photo = _open_photo(payload)
+    if min(photo.size) < 64:
+        raise ScanError("image_size")
+    photo.thumbnail((3200, 3200))
+    if photo.has_transparency_data:
+        rgba = photo.convert("RGBA")
+        photo = Image.new("RGB", rgba.size, "white")
+        photo.paste(rgba, mask=rgba.getchannel("A"))
+    else:
+        photo = photo.convert("RGB")
+    with io.BytesIO() as image:
+        photo.save(image, "JPEG", quality=90, optimize=True)
+        return image.getvalue()
+
+
 def preprocess(payload):
     source = _open_photo(payload)
     source.thumbnail((2500, 2500))

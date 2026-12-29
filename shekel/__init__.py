@@ -1,10 +1,11 @@
+import json
 import os
 from datetime import date
 from functools import partial
 from pathlib import Path
 
 import click
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 
 from . import analytics, ocr, receipt_import, storage
 
@@ -167,14 +168,26 @@ def create_app(config=None):
     @app.post("/api/receipts")
     @app.put("/api/receipts/<int:receipt_id>")
     def save_receipt(receipt_id=None):
-        if not request.is_json:
-            return jsonify(error="invalid_request"), 415
         try:
-            receipt = storage.save(app.config["DATABASE"], request.get_json(silent=True), receipt_id=receipt_id)
+            photo = None
+            if request.is_json:
+                draft = request.get_json(silent=True)
+            elif request.mimetype == "multipart/form-data":
+                draft_file = request.files.get("draft")
+                upload = request.files.get("photo")
+                if draft_file is None or upload is None:
+                    return jsonify(error="invalid_request"), 400
+                draft = json.load(draft_file)
+                photo = ocr.compact_receipt_photo(upload.read())
+            else:
+                return jsonify(error="invalid_request"), 415
+            receipt = storage.save(app.config["DATABASE"], draft, receipt_id=receipt_id, photo=photo)
         except storage.DuplicateImport as error:
             return jsonify(error="duplicate_import", matches=error.matches), 409
-        except storage.ValidationError as error:
+        except (storage.ValidationError, ocr.ScanError) as error:
             return jsonify(error=str(error)), 422
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return jsonify(error="invalid_request"), 400
         if receipt is None:
             return jsonify(error="not_found"), 404
         return jsonify(id=receipt), 201 if receipt_id is None else 200
@@ -183,6 +196,11 @@ def create_app(config=None):
     def get_receipt(receipt_id):
         receipt = storage.detail(app.config["DATABASE"], receipt_id)
         return jsonify(receipt) if receipt else (jsonify(error="not_found"), 404)
+
+    @app.get("/api/receipts/<int:receipt_id>/photo")
+    def get_receipt_photo(receipt_id):
+        photo = storage.receipt_photo(app.config["DATABASE"], receipt_id)
+        return Response(photo, mimetype="image/jpeg") if photo else (jsonify(error="not_found"), 404)
 
     @app.delete("/api/receipts/<int:receipt_id>")
     def delete_receipt(receipt_id):

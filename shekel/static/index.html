@@ -228,7 +228,7 @@
             <label class="button secondary"><input type="file" id="upload" accept="image/*,.heic,.heif"><i class="icon upload"></i><span data-t="upload">Upload photo</span></label>
             <label class="button secondary"><input type="file" id="import-file" accept=".pdf,.eml,application/pdf,message/rfc822"><i class="icon receipt"></i><span data-t="importFile">Import PDF or email</span></label>
           </div>
-          <p class="privacy-note" id="scan-model-note" data-t="privacy">The selected provider processes the photo. Shekel Tracker does not save it on the server.</p>
+          <p class="privacy-note" id="scan-model-note" data-t="privacy">The selected provider reads the receipt. Saving keeps the reviewed data and a compressed photo.</p>
         </div>
         <details class="receipt-fields" id="email-import-panel">
           <summary data-t="pasteEmail">Paste receipt email</summary>
@@ -254,9 +254,12 @@
       <form id="review" novalidate hidden>
         <div class="review-overview">
           <div id="review-photo"></div>
+          <div class="actions review-photo-actions">
+            <label class="button secondary"><input type="file" id="attach-photo" accept="image/*,.heic,.heif"><span id="attach-photo-label" data-t="attachPhoto">Attach receipt photo</span></label>
+          </div>
           <div class="review-fields">
             <label class="review-field-wide"><span data-t="store">Supermarket</span><input id="merchant" maxlength="160" required dir="auto" autocomplete="off"></label>
-            <label><span data-t="date">Purchase date</span><input id="date" type="date" required></label>
+            <label><span data-t="date">Purchase date</span><input id="date" type="text" dir="ltr" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" required></label>
             <label><span data-t="purchaseTime">Purchase time</span><input data-receipt-field="purchase_time" type="text" dir="ltr" placeholder="HH:MM" maxlength="8" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?" autocomplete="off"></label>
           </div>
           <details id="receipt-metadata" class="receipt-fields">

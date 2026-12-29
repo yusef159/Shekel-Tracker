@@ -62,7 +62,8 @@ const en = {
   auto: "Automatic", remove: "Remove item", save: "Save receipt", close: "Close",
   captureTitle: "Scan a receipt", captureNote: "Use a clear photo with the entire receipt in view.",
   take: "Take photo", upload: "Upload photo", manual: "Enter manually",
-  privacy: "The selected provider reads the receipt. Shekel Tracker saves the reviewed data.",
+  privacy: "The selected provider reads the receipt. Saving keeps the reviewed data and a compressed photo.",
+  attachPhoto: "Attach receipt photo", replacePhoto: "Replace receipt photo",
   scanPrivacy: "{provider} reads the receipt. Shekel Tracker saves the reviewed data.",
   scanning: "Scanning your receipt…", review: "Review receipt",
   viewPhoto: "View full photo", receiptPhoto: "Receipt photo", actualSize: "Actual size", fitPhoto: "Fit to screen",
@@ -103,9 +104,9 @@ const en = {
   budgetCategoryHelp: "Category spending includes line discounts. Receipt-wide discounts and adjustments apply to the overall budget.",
   invalid_budget: "Budget limits must be positive amounts with up to two decimal places.",
   on_track: "On track", approaching: "Approaching limit", reached: "At limit", exceeded: "Over limit",
-  latestPrices: "Latest prices by supermarket", unknownUnit: "Unspecified unit",
-  lowestPrice: "Lowest latest price", aboveLowest: "above the lowest latest price", previousPrice: "since previous purchase here",
-  priceHint: "Uses prices after line discounts. The latest purchases may be from different dates.",
+  latestPrices: "Store comparison", unknownUnit: "Unspecified unit",
+  lowestPrice: "Best recent price", aboveLowest: "{amount} more", previousPrice: "since previous purchase here",
+  priceHint: "Latest purchase at each store, after item discounts.",
   noPrices: "No price history found",
   produce: "Produce", dairy: "Dairy & eggs", bakery: "Bakery", protein: "Meat, poultry & fish",
   pantry: "Pantry, bakery & prepared foods", drinks: "Drinks", household: "Household & personal care", other: "Other",
@@ -124,7 +125,7 @@ const en = {
   provider_credits: "Billing is blocking scans. Check the provider’s API credits and billing, or enter the receipt manually.",
   provider_rate_limit: "The scanning service is busy or has reached a rate limit. Wait a moment and try again, or enter the receipt manually.",
   receipt_unreadable: "No receipt details could be read. Retake the photo with the receipt filling the frame and the print in focus, or enter it manually.",
-  invalid_merchant: "Enter a supermarket name.", invalid_date: "Enter a valid purchase date.",
+  invalid_merchant: "Enter a supermarket name.", invalid_date: "Enter a valid purchase date in dd/mm/yyyy format.",
   invalid_purchase_time: "Enter the time in 24-hour format (HH:MM).",
   invalid_receipt_details: "Check the length and format of the receipt details.",
   invalid_payment: "Check the payment entries.",
@@ -197,7 +198,8 @@ const he = {
   auto: "אוטומטית", remove: "הסרת פריט", save: "שמירת קבלה", close: "סגירה",
   captureTitle: "סריקת קבלה", captureNote: "כדאי לצלם תמונה חדה שבה רואים את כל הקבלה.",
   take: "צילום תמונה", upload: "העלאת תמונה", manual: "הזנה ידנית",
-  privacy: "הספק שנבחר קורא את הקבלה. Shekel Tracker שומרת את הנתונים לאחר הבדיקה.",
+  privacy: "הספק שנבחר קורא את הקבלה. השמירה כוללת את הנתונים שנבדקו ותמונה דחוסה של הקבלה.",
+  attachPhoto: "צירוף תמונת קבלה", replacePhoto: "החלפת תמונת קבלה",
   scanPrivacy: "הקבלה נשלחת אל {provider}. Shekel Tracker שומרת את הנתונים לאחר הבדיקה.",
   scanning: "הקבלה נסרקת…", review: "בדיקת קבלה",
   viewPhoto: "צפייה בתמונה המלאה", receiptPhoto: "תמונת הקבלה", actualSize: "גודל מקורי", fitPhoto: "התאמה למסך",
@@ -238,9 +240,9 @@ const he = {
   budgetCategoryHelp: "הוצאות לפי קטגוריה כוללות הנחות לפריט. הנחות והתאמות לכל הקבלה חלות על התקציב הכללי.",
   invalid_budget: "יש להזין סכום חיובי עם עד שתי ספרות אחרי הנקודה.",
   on_track: "בתוך התקציב", approaching: "מתקרב למסגרת", reached: "הגעה למסגרת", exceeded: "חריגה מהמסגרת",
-  latestPrices: "המחירים האחרונים בסופרמרקטים", unknownUnit: "יחידת מידה לא צוינה",
-  lowestPrice: "הנמוך מבין המחירים האחרונים", aboveLowest: "מעל המחיר האחרון הנמוך ביותר", previousPrice: "מאז הקנייה הקודמת כאן",
-  priceHint: "המחירים כוללים הנחות לפריט. ייתכן שהקניות האחרונות בוצעו בתאריכים שונים.",
+  latestPrices: "השוואת מחירים בין חנויות", unknownUnit: "יחידת מידה לא צוינה",
+  lowestPrice: "המחיר האחרון המשתלם ביותר", aboveLowest: "{amount} יותר", previousPrice: "מאז הקנייה הקודמת כאן",
+  priceHint: "הקנייה האחרונה בכל חנות, אחרי הנחות לפריט.",
   noPrices: "לא נמצאה היסטוריית מחירים",
   produce: "פירות וירקות", dairy: "חלב וביצים", bakery: "לחמים ומאפים", protein: "בשר, עוף ודגים",
   pantry: "מזווה, מאפים ואוכל מוכן", drinks: "משקאות", household: "בית וטיפוח", other: "אחר",
@@ -259,7 +261,7 @@ const he = {
   provider_credits: "הסריקה חסומה עקב בעיית חיוב. יש לבדוק את יתרת הקרדיטים ואת הגדרות החיוב אצל הספק, או להזין את הקבלה ידנית.",
   provider_rate_limit: "יש עומס או יותר מדי בקשות לשירות הסריקה. אפשר להמתין ולנסות שוב או להזין את הקבלה ידנית.",
   receipt_unreadable: "לא נקראו פרטים מהקבלה. כדאי לצלם שוב כך שהקבלה תמלא את התמונה והכיתוב יהיה חד, או להזין אותה ידנית.",
-  invalid_merchant: "יש להזין שם סופרמרקט.", invalid_date: "יש להזין תאריך קנייה תקין.",
+  invalid_merchant: "יש להזין תאריך קנייה תקין בתבנית dd/mm/yyyy.",
   invalid_purchase_time: "יש להזין שעה בפורמט 24 שעות (HH:MM).",
   invalid_receipt_details: "יש לבדוק את האורך והתבנית של פרטי הקבלה.",
   invalid_payment: "יש לבדוק את פרטי התשלומים.",
@@ -320,6 +322,8 @@ let monthPickerTrigger;
 let viewCounter = 0;
 let scanRequest;
 let photoURL;
+let photoAttachment;
+let hasSavedPhoto = false;
 let searchRequest;
 let saving = false;
 let deletion;
@@ -388,9 +392,22 @@ function applyLanguage() {
 
 const money = (cents) => `<bdi>${moneyFormat.format(cents / 100)}</bdi>`;
 const cents = (value) => Math.round(Number(value) * 100);
-function showDate(iso) {
+function formatDate(iso) {
   const [year, month, day] = iso.split("-");
-  return `<time datetime="${escapeHTML(iso)}" dir="ltr">${escapeHTML(`${day}/${month}/${year}`)}</time>`;
+  return day ? `${day}/${month}/${year}` : "";
+}
+
+function parsePurchaseDate(value) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+  if (!match || match[3] === "0000") return "";
+  const [, day, month, year] = match;
+  const iso = `${year}-${month}-${day}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return date.getUTCDate() === Number(day) && date.getUTCMonth() + 1 === Number(month) ? iso : "";
+}
+
+function showDate(iso) {
+  return `<time datetime="${escapeHTML(iso)}" dir="ltr">${escapeHTML(formatDate(iso))}</time>`;
 }
 const showMonth = (iso) => monthFormat.format(new Date(`${iso}-01T00:00:00Z`));
 const shortMonth = (iso) => shortMonthFormat.format(new Date(`${iso}-01T00:00:00Z`));
@@ -404,7 +421,8 @@ const rateUnit = (item) => item.quantity_unit === "kg" ? t("perKg")
   : item.quantity_unit === "piece" ? t("perPiece") : t("unitPrice");
 
 function printedRate(item) {
-  return item.unit_price == null ? "" : `<small>${t("printedRate")} · ${money(item.unit_price)} ${rateUnit(item)}</small>`;
+  return item.unit_price == null || item.unit_price === item.effective_rate
+    ? "" : `<small>${t("printedRate")} · ${money(item.unit_price)} ${rateUnit(item)}</small>`;
 }
 
 function receiptItemCount(items) {
@@ -1209,6 +1227,7 @@ function resetEditor() {
   $("details").receipt = undefined;
   delete editor.dataset.savedReceipt;
   delete editor.dataset.editReceipt;
+  delete editor.dataset.productPrices;
   $("save-label").dataset.t = "save";
   $("save-label").textContent = t("save");
   requestId = undefined;
@@ -1223,10 +1242,9 @@ function resetEditor() {
   delete editor.dataset.scanning;
   photoViewer.close();
   $("full-photo").removeAttribute("src");
-  if (photoURL) URL.revokeObjectURL(photoURL);
-  photoURL = undefined;
-  $("photo-preview").removeAttribute("src");
-  $("photo-stage").hidden = true;
+  photoAttachment = undefined;
+  hasSavedPhoto = false;
+  showReceiptPhoto();
   $("review").before($("photo-stage"));
   $("capture-options").hidden = true;
   $("review").hidden = true;
@@ -1380,12 +1398,14 @@ function openReview(draft = {}, notice = "", restoring = false) {
   importFingerprint = draft.importFingerprint;
   $("capture-options").hidden = true;
   $("review-photo").append($("photo-stage"));
+  hasSavedPhoto = Boolean(draft.receiptId && draft.hasPhoto);
+  if (hasSavedPhoto && !photoAttachment) showReceiptPhoto(receiptPhotoURL(draft.receiptId));
   $("review").hidden = false;
   $("editor-title").textContent = t(editing ? "editReceipt" : "review");
   $("save-label").dataset.t = editing ? "saveChanges" : "save";
   $("save-label").textContent = t($("save-label").dataset.t);
   $("merchant").value = draft.merchant ?? "";
-  $("date").value = draft.date ?? localDate();
+  $("date").value = draft.dateInput ?? formatDate(draft.date ?? localDate());
   $("total").value = draft.total ?? "";
   $("discount").value = draft.discount ?? 0;
   fillReceiptMetadata(draft.metadata ?? {});
@@ -1409,7 +1429,8 @@ function collect() {
     }));
   }
   return {
-    merchant: $("merchant").value, date: $("date").value, total: $("total").value, discount: $("discount").value || "0",
+    merchant: $("merchant").value, date: parsePurchaseDate($("date").value),
+    total: $("total").value, discount: $("discount").value || "0",
     requestId, metadata, importFingerprint,
     items: [...$("items").children].map((row) => Object.fromEntries(
       [...row.querySelectorAll("[data-field]:not([type=radio]), [data-field]:checked")]
@@ -1423,21 +1444,51 @@ function rememberDraft() {
   if (importConfirmation && importConfirmation.draft !== JSON.stringify(draft)) clearImportConfirmation();
   try {
     const receiptId = Number(editor.dataset.editReceipt) || undefined;
-    sessionStorage.setItem(draftKey, JSON.stringify({...draft, receiptId, reviewNotice}));
+    sessionStorage.setItem(draftKey, JSON.stringify({
+      ...draft, dateInput: $("date").value, receiptId, hasPhoto: hasSavedPhoto, reviewNotice,
+    }));
   } catch {}
+}
+
+const receiptPhotoURL = (id) => `/api/receipts/${id}/photo`;
+
+function showReceiptPhoto(src) {
+  if (photoURL?.startsWith("blob:")) URL.revokeObjectURL(photoURL);
+  photoURL = src;
+  $("photo-stage").hidden = true;
+  const preview = $("photo-preview");
+  if (src) preview.src = src;
+  else preview.removeAttribute("src");
+  const label = $("attach-photo-label");
+  label.dataset.t = photoAttachment || hasSavedPhoto ? "replacePhoto" : "attachPhoto";
+  label.textContent = t(label.dataset.t);
+}
+
+function attachReceiptPhoto(file) {
+  photoAttachment = file;
+  try { sessionStorage.removeItem(previewKey); } catch {}
+  showReceiptPhoto(URL.createObjectURL(file));
+}
+
+function receiptPhotoBlob(encoded) {
+  const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+  return new Blob([bytes], {type: "image/jpeg"});
 }
 
 function rememberPreview() {
   const photo = $("photo-preview");
-  if ($("review").hidden || !photo.naturalWidth) return;
+  if (!photoAttachment || $("review").hidden || !photo.naturalWidth) return;
   try {
     if (sessionStorage.getItem(previewKey)) return;
-    const scale = Math.min(1, 1600 / Math.max(photo.naturalWidth, photo.naturalHeight));
+    const scale = Math.min(1, 3200 / Math.max(photo.naturalWidth, photo.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
-    canvas.getContext("2d").drawImage(photo, 0, 0, canvas.width, canvas.height);
-    sessionStorage.setItem(previewKey, canvas.toDataURL("image/jpeg", .75).split(",")[1]);
+    const context = canvas.getContext("2d", {alpha: false});
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    sessionStorage.setItem(previewKey, canvas.toDataURL("image/jpeg", .90).split(",")[1]);
   } catch {}
 }
 
@@ -1458,11 +1509,10 @@ function restoreDraft() {
   const notices = ["partialScan", "unverifiedItems", "verificationUnavailable"];
   openReview(draft, notices.includes(draft.reviewNotice) ? draft.reviewNotice : "", true);
   try {
-    const preview = draft.receiptId ? null : sessionStorage.getItem(previewKey);
+    const preview = sessionStorage.getItem(previewKey);
     if (preview) {
-      const bytes = Uint8Array.from(atob(preview), (character) => character.charCodeAt(0));
-      photoURL = URL.createObjectURL(new Blob([bytes], {type: "image/jpeg"}));
-      $("photo-preview").src = photoURL;
+      photoAttachment = receiptPhotoBlob(preview);
+      showReceiptPhoto(URL.createObjectURL(photoAttachment));
     }
   } catch {}
 }
@@ -1488,12 +1538,12 @@ function validateTotal() {
 
 function receiptFieldError(field) {
   if (field.required && !field.value.trim() && !field.validity.badInput) return "requiredField";
+  if (field.id === "date") return parsePurchaseDate(field.value) ? "" : "invalid_date";
   if (field.validity.valid) return "";
   if (field.dataset.field === "quantity") return "invalid_quantity";
   if (field.dataset.field === "barcode") return "invalid_barcode";
   if (field.dataset.receiptField === "purchase_time") return "invalid_purchase_time";
   if (field.type === "number") return "invalid_money";
-  if (field.type === "date") return "invalid_date";
   return "error";
 }
 
@@ -1558,10 +1608,7 @@ async function scanReceipt({file, emailText, importing = false}) {
     message($("editor-error"), "image_size");
     return;
   }
-  if (!importing) {
-    photoURL = URL.createObjectURL(file);
-    $("photo-preview").src = photoURL;
-  }
+  if (!importing) attachReceiptPhoto(file);
   editor.dataset.scanning = "";
   message($("scan-status"), importing ? "importingReceipt" : "scanning");
   const controller = new AbortController();
@@ -1578,6 +1625,7 @@ async function scanReceipt({file, emailText, importing = false}) {
     let notice = draft.scan_partial ? "partialScan" : "";
     if (draft.unverified_items) notice = "unverifiedItems";
     if (draft.verification_unavailable) notice = "verificationUnavailable";
+    if (draft.photoPreview) attachReceiptPhoto(receiptPhotoBlob(draft.photoPreview));
     openReview(draft, notice);
   } catch (error) {
     if (controller.signal.aborted || !editor.open) return;
@@ -1649,10 +1697,19 @@ async function submit(event, acceptImport = false) {
   $("review").inert = true;
   try {
     const path = receiptId ? `/api/receipts/${receiptId}` : "/api/receipts";
+    const json = JSON.stringify(draft);
+    let body = json;
+    const headers = {...postHeaders};
+    if (photoAttachment) {
+      body = new FormData();
+      body.append("draft", new Blob([json], {type: "application/json"}), "receipt.json");
+      body.append("photo", photoAttachment);
+    } else {
+      headers["Content-Type"] = "application/json";
+    }
     const saved = await api(path, {
       method: receiptId ? "PUT" : "POST",
-      headers: {...postHeaders, "Content-Type": "application/json"},
-      body: JSON.stringify(draft),
+      headers, body,
     });
     dismissEditor();
     const savedMonth = draft.date.slice(0, 7);
@@ -1749,43 +1806,50 @@ function productPrices({history, stores}) {
   const units = [
     {unit: "piece", label: "perPiece"}, {unit: "kg", label: "perKg"}, {unit: null, label: "unknownUnit"},
   ];
-  return `<section class="price-comparison"><h3>${t("latestPrices")}</h3><p class="hint">${t("priceHint")}</p>
+  return `<section class="price-comparison" aria-labelledby="store-comparison-title">
+    <h3 id="store-comparison-title">${t("latestPrices")}</h3>
+    <p class="hint">${t("priceHint")}</p>
     ${units.map(({unit, label}) => {
       const rows = stores.filter((row) => row.quantity_unit === unit)
         .sort((a, b) => a.effective_rate - b.effective_rate || a.merchant.localeCompare(b.merchant));
       if (!rows.length) return "";
+      const comparable = unit !== null && rows.length > 1;
       const lowest = rows[0].effective_rate;
-      const historical = unit && rows.length > 1
-        ? rows.reduce((best, row) => row.recorded_low < best.recorded_low ? row : best) : null;
-      return `<h4>${t(label)}</h4>
-      ${historical?.recorded_low < lowest ? `<p class="hint">${t("recordedLow")} · ${money(historical.recorded_low)}
-        · ${bdi(historical.merchant)} · ${showDate(historical.recorded_low_date)}</p>` : ""}
-      <div class="details-list">${rows.map((item) => {
-        const difference = item.effective_rate - lowest;
-        return `<div class="money-row details-item">
-          <span>${bdi(item.merchant)}<small>${showDate(item.purchased_on)}</small></span>
-          <span class="details-price"><strong>${money(item.effective_rate)}</strong>
-            ${unit && rows.length > 1 ? `<small>${difference
-              ? `${signedMoney(difference)} ${t("aboveLowest")}` : t("lowestPrice")}</small>` : ""}</span>
-          ${item.recorded_low != null && item.recorded_low < item.effective_rate
-            ? `<small class="recorded-low">${t("recordedLow")} · ${money(item.recorded_low)} · ${showDate(item.recorded_low_date)}</small>` : ""}
-        </div>`;
-      }).join("")}</div>`;
+      return `<div class="store-price-group"><h4>${t(label)}</h4>
+        <ul class="store-price-list">${rows.map((item) => {
+          const difference = item.effective_rate - lowest;
+          const best = comparable && difference === 0;
+          return `<li class="store-price-card${best ? " best-price" : ""}">
+            ${best ? `<span class="best-price-label">${t("lowestPrice")}</span>` : ""}
+            <div class="price-store"><strong>${bdi(item.merchant)}</strong><small>${showDate(item.purchased_on)}</small></div>
+            <div class="price-value"><strong>${money(item.effective_rate)}</strong>
+              ${comparable && difference > 0 ? `<small>${t("aboveLowest").replace("{amount}", money(difference))}</small>` : ""}
+            </div>
+            ${item.recorded_low != null && item.recorded_low < item.effective_rate
+              ? `<small class="store-price-low"><span>${t("recordedLow")} <strong>${money(item.recorded_low)}</strong></span>
+                ${showDate(item.recorded_low_date)}</small>` : ""}
+          </li>`;
+        }).join("")}</ul>
+      </div>`;
     }).join("")}
   </section>
-  <h3>${t("history")}</h3><div class="details-list">${history.map((item) => `<div class="money-row details-item">
-    <span>${bdi(item.merchant)}<small>${showDate(item.purchased_on)} · ${quantityText(item)}</small>${printedRate(item)}</span>
-    <span class="details-price"><strong>${money(item.effective_rate)} ${rateUnit(item)}</strong>
+  <section class="purchase-history" aria-labelledby="purchase-history-title">
+    <h3 id="purchase-history-title">${t("history")}</h3>
+    <ul>${history.map((item) => `<li>
+    <div class="price-store"><strong>${bdi(item.merchant)}</strong>
+      <small>${showDate(item.purchased_on)} · ${quantityText(item)}</small>${printedRate(item)}</div>
+    <div class="price-value"><strong>${money(item.effective_rate)}</strong><small>${rateUnit(item)}</small>
       ${item.discount ? `<small>${t("lineDiscount")} · ${money(item.discount)}</small>` : ""}
       ${item.quantity_unit && item.rate_change ? `<small>${signedMoney(item.rate_change)} ${t("previousPrice")}</small>` : ""}
-    </span>
-  </div>`).join("")}</div>`;
+    </div>
+  </li>`).join("")}</ul></section>`;
 }
 
 async function showDetails(button) {
   const isReceipt = Boolean(button.dataset.receipt);
   openEditor(isReceipt ? t("receipts") : t("history"));
   if (isReceipt) editor.dataset.savedReceipt = "";
+  else editor.dataset.productPrices = "";
   const target = $("details");
   const ticket = Symbol();
   target.ticket = ticket;
@@ -1797,6 +1861,10 @@ async function showDetails(button) {
       target.receipt = result;
       $("editor-title").textContent = result.merchant;
       target.innerHTML = savedReceipt(result);
+      if (result.has_photo) {
+        target.prepend($("photo-stage"));
+        showReceiptPhoto(receiptPhotoURL(result.id));
+      }
     } else {
       $("editor-title").textContent = button.dataset.name;
       target.innerHTML = productPrices(result);
@@ -1836,6 +1904,7 @@ function editSavedReceipt(receipt) {
   openEditor(t("editReceipt"));
   openReview({
     receiptId: receipt.id,
+    hasPhoto: receipt.has_photo,
     merchant: receipt.merchant,
     date: receipt.purchased_on,
     total: decimalMoney(receipt.total),
@@ -2074,6 +2143,18 @@ editor.addEventListener("close", resetEditor);
 $("manual").addEventListener("click", () => { message($("editor-error")); openReview(); });
 $("camera").addEventListener("change", (event) => scanReceipt({file: event.target.files[0]}));
 $("upload").addEventListener("change", (event) => scanReceipt({file: event.target.files[0]}));
+$("attach-photo").addEventListener("change", ({target}) => {
+  const file = target.files[0];
+  target.value = "";
+  if (!file) return;
+  if (file.size > 15.9 * 1024 * 1024) {
+    message($("editor-error"), "image_size");
+    $("editor-error").scrollIntoView({block: "nearest"});
+    return;
+  }
+  message($("editor-error"));
+  attachReceiptPhoto(file);
+});
 $("import-file").addEventListener("change", (event) => scanReceipt({file: event.target.files[0], importing: true}));
 $("email-import").addEventListener("submit", (event) => {
   event.preventDefault();

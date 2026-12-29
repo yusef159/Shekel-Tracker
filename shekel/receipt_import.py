@@ -1,3 +1,4 @@
+import base64
 import hashlib
 from email import policy
 from email.parser import BytesParser
@@ -95,4 +96,7 @@ def extract(upload, email_text, provider_factory):
             draft = provider_factory().extract_pdf(payload)
         else:
             draft = ocr.scan(payload, provider_factory)
-    return {**draft, "importFingerprint": hashlib.sha256(source).hexdigest()}
+    result = {**draft, "importFingerprint": hashlib.sha256(source).hexdigest()}
+    if kind == "image":
+        result["photoPreview"] = base64.b64encode(ocr.compact_receipt_photo(payload)).decode("ascii")
+    return result

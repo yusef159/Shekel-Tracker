@@ -87,6 +87,53 @@ class TrackerTests(unittest.TestCase):
         self.client.delete(path, headers=self.headers)
         self.assertEqual(self.client.put(path, json=edited, headers=self.headers).status_code, 404)
 
+    def test_receipt_photo_storage_resize_replace_and_delete(self):
+        output = io.BytesIO()
+        exif = Image.Exif()
+        exif[274] = 6
+        Image.new("RGB", (3400, 1000), "white").save(output, "JPEG", exif=exif)
+        original = output.getvalue()
+        draft = {**self.draft(), "requestId": "a" * 32}
+
+        def with_photo(endpoint, payload, method="POST"):
+            return self.client.open(endpoint, method=method, headers=self.headers, data={
+                "draft": (io.BytesIO(json.dumps(draft).encode()), "receipt.json"),
+                "photo": (io.BytesIO(payload), "test-image"),
+            })
+
+        self.assertEqual(with_photo("/api/receipts", b"invalid").status_code, 422)
+        self.assertEqual(self.client.get("/api/receipts").json, [])
+        saved = with_photo("/api/receipts", original)
+        self.assertEqual(saved.status_code, 201, saved.json)
+        receipt_id = saved.json["id"]
+        path = f"/api/receipts/{receipt_id}"
+        self.assertEqual(with_photo("/api/receipts", original).json, {"id": receipt_id})
+        self.assertTrue(self.client.get(path).json["has_photo"])
+        persisted = self.client.get(f"{path}/photo")
+        self.assertEqual((persisted.mimetype, persisted.headers["Cache-Control"]), ("image/jpeg", "no-store"))
+        with Image.open(io.BytesIO(persisted.data)) as jpeg:
+            self.assertEqual(jpeg.size, (941, 3200))
+            self.assertFalse(jpeg.getexif())
+        self.assertEqual(self.client.put(path, json=draft, headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.get(f"{path}/photo").data, persisted.data)
+        self.assertEqual(with_photo(path, photo(), "PUT").status_code, 200)
+        with Image.open(io.BytesIO(self.client.get(f"{path}/photo").data)) as jpeg:
+            self.assertEqual(jpeg.size, (450, 630))
+        self.assertEqual(self.client.delete(path, headers=self.headers).status_code, 204)
+        self.assertEqual(self.client.get(f"{path}/photo").status_code, 404)
+
+    def test_email_import_returns_attached_receipt_photo(self):
+        email = EmailMessage()
+        email.set_content("Your receipt is attached.")
+        email.add_attachment(photo(), maintype="image", subtype="png", filename="receipt.png")
+        with patch.object(ocr, "scan", return_value=self.draft()):
+            response = self.client.post("/api/import-receipt", headers=self.headers, data={
+                "receipt": (io.BytesIO(email.as_bytes()), "receipt.eml"),
+            })
+        self.assertEqual(response.status_code, 200, response.json)
+        with Image.open(io.BytesIO(base64.b64decode(response.json["photoPreview"]))) as jpeg:
+            self.assertEqual((jpeg.format, jpeg.size), ("JPEG", (450, 630)))
+
     def test_hebrew_fixture_validates_saves_and_aggregates(self):
         draft = self.draft()
         self.assertEqual((draft["merchant"], draft["date"], draft["total"]), ("שופרסל דיל", "2026-05-21", "14.90"))
@@ -432,6 +479,34 @@ class TrackerTests(unittest.TestCase):
         first = next(row for row in stores if row["merchant"] == "Market A")
         self.assertEqual((first["effective_rate"], first["purchased_on"], first["recorded_low"], first["recorded_low_date"]),
                          (800, "2026-05-03", 500, "2026-05-01"))
+
+    def test_supermarket_comparison_matches_missing_barcodes_by_name_and_unit(self):
+        def purchase(merchant, name, price, barcode=None, unit="piece"):
+            draft = {"merchant": merchant, "date": "2026-05-01", "total": price,
+                     "items": [{"name": name, "barcode": barcode, "quantity": "1",
+                                "quantity_unit": unit, "amount": price}]}
+            saved = self.save(draft)
+            self.assertEqual(saved.status_code, 201, saved.json)
+            return storage.detail(self.database, saved.json["id"])["items"][0]["product_id"]
+
+        purchase("Market B", "חָלָב  3%", "7")
+        milk = purchase("Market A", "חלב 3%", "5", "012345678905")
+        purchase("Market C", "חלב 3%", "3", unit="kg")
+        purchase("Market D", "חלב 3%", "2", "LOCAL1")
+        purchase("Market E", "חלב 1%", "4")
+
+        match, = self.client.get("/api/products?compare=1&q=012345678905").json
+        self.assertEqual((match["id"], match["purchases"]), (milk, 2))
+        self.assertEqual(self.client.get("/api/products?compare=1").json, [match])
+        report_url = f"/api/products/{milk}/prices?summary=1"
+        report = self.client.get(report_url).json
+        self.assertEqual({row["merchant"]: row["effective_rate"] for row in report["stores"]},
+                         {"Market A": 500, "Market B": 700})
+        self.assertEqual({row["merchant"] for row in report["history"]}, {"Market A", "Market B"})
+
+        purchase("Market F", "חלב 3%", "8", "012345678912")
+        self.assertEqual(self.client.get("/api/products?compare=1").json, [])
+        self.assertEqual([row["merchant"] for row in self.client.get(report_url).json["stores"]], ["Market A"])
 
     def test_digital_receipt_imports_extract_and_require_confirmation_for_matches(self):
         provider = Mock()

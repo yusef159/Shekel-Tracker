@@ -194,6 +194,10 @@ CREATE TABLE IF NOT EXISTS receipt_metadata (
     receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id),
     data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS receipt_photos (
+    receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id) ON DELETE CASCADE,
+    jpeg BLOB NOT NULL
+);
 CREATE TABLE IF NOT EXISTS items (
     id INTEGER PRIMARY KEY,
     receipt_id INTEGER NOT NULL REFERENCES receipts(id),
@@ -524,7 +528,7 @@ def _receipt_prices(db, receipt):
     }
 
 
-def save(path, draft, *, receipt_id=None):
+def save(path, draft, *, receipt_id=None, photo=None):
     if not isinstance(draft, dict):
         raise ValidationError("invalid_receipt")
     request_id = draft.get("requestId") if receipt_id is None else None
@@ -625,6 +629,9 @@ def save(path, draft, *, receipt_id=None):
             db.execute("DELETE FROM receipt_metadata WHERE receipt_id=?", (receipt,))
         if metadata:
             db.execute("INSERT INTO receipt_metadata(receipt_id,data) VALUES(?,?)", (receipt, json.dumps(metadata)))
+        if photo is not None:
+            db.execute("""INSERT INTO receipt_photos(receipt_id,jpeg) VALUES(?,?)
+                       ON CONFLICT(receipt_id) DO UPDATE SET jpeg=excluded.jpeg""", (receipt, photo))
         if imported:
             db.execute("INSERT INTO receipt_imports(receipt_id,fingerprint) VALUES(?,?)", (receipt, imported))
         affected_products = {row["product_id"] for row in old_items}
@@ -703,13 +710,22 @@ def delete_all_data(path):
 def detail(path, receipt_id):
     with connect(path) as db:
         db.execute("BEGIN")
-        receipt = db.execute("SELECT * FROM receipts WHERE id=?", (receipt_id,)).fetchone()
+        receipt = db.execute(
+            """SELECT r.*, EXISTS(SELECT 1 FROM receipt_photos WHERE receipt_id=r.id) AS has_photo
+            FROM receipts AS r WHERE r.id=?""", (receipt_id,),
+        ).fetchone()
         if receipt is None:
             return None
         items = db.execute("SELECT * FROM items WHERE receipt_id=? ORDER BY id", (receipt_id,))
         metadata = db.execute("SELECT data FROM receipt_metadata WHERE receipt_id=?", (receipt_id,)).fetchone()
         return {**dict(receipt), "items": [dict(item) for item in items],
                 "metadata": json.loads(metadata["data"]) if metadata else {}}
+
+
+def receipt_photo(path, receipt_id):
+    with connect(path) as db:
+        photo = db.execute("SELECT jpeg FROM receipt_photos WHERE receipt_id=?", (receipt_id,)).fetchone()
+        return photo["jpeg"] if photo else None
 
 
 def journal(path, month):
@@ -770,6 +786,24 @@ def _journal(db, month, include_breakdown=False):
     return result
 
 
+# Resolve matches from current receipts so edits and new conflicting barcodes
+# take effect without rewriting saved product identities.
+COMPARISON_MATCHES = """
+    barcode_names AS (
+        SELECT product_name_key(i.name) AS normalized_name, i.quantity_unit, MIN(i.product_id) AS product_id
+        FROM items AS i JOIN products AS p ON p.id=i.product_id
+        WHERE :compare AND p.name_key LIKE 'gtin:%' AND i.quantity_unit IS NOT NULL
+        GROUP BY normalized_name,i.quantity_unit
+        HAVING normalized_name <> '' AND COUNT(DISTINCT i.product_id)=1
+    ), comparison_matches AS (
+        SELECT i.id,matched.product_id
+        FROM items AS i JOIN barcode_names AS matched
+            ON matched.normalized_name=product_name_key(i.name) AND matched.quantity_unit=i.quantity_unit
+        WHERE i.barcode IS NULL
+    )
+"""
+
+
 def products(path, query, comparable=False, category=""):
     query = query.strip()
     code = global_barcode(query)
@@ -777,32 +811,41 @@ def products(path, query, comparable=False, category=""):
         db.create_function("product_name_key", 1, product_name_key, deterministic=True)
         db.create_function("normalize", 1, normalize, deterministic=True)
         return [dict(row) for row in db.execute(
-            """SELECT p.id,p.name,p.category,COUNT(i.id) AS purchases,MIN(i.barcode) AS barcode,
+            f"""WITH {COMPARISON_MATCHES}, product_items AS (
+                SELECT i.id,i.receipt_id,i.name,i.barcode,i.quantity_unit,
+                    COALESCE(matched.product_id,i.product_id) AS product_id
+                FROM items AS i LEFT JOIN comparison_matches AS matched ON matched.id=i.id
+            )
+            SELECT p.id,p.name,p.category,COUNT(i.id) AS purchases,MIN(i.barcode) AS barcode,
                 CASE WHEN p.name_key LIKE 'local:%' THEN MIN(r.merchant) END AS merchant
-            FROM products AS p JOIN items AS i ON i.product_id=p.id JOIN receipts AS r ON r.id=i.receipt_id
-            WHERE (? = '' OR p.category = ?) AND (NOT ? OR EXISTS (
-                SELECT 1 FROM items AS priced JOIN receipts AS sale ON sale.id=priced.receipt_id
-                WHERE priced.product_id=p.id AND priced.quantity_unit IS NOT NULL
-                GROUP BY priced.quantity_unit HAVING COUNT(DISTINCT sale.merchant_key)>1
+            FROM products AS p JOIN product_items AS i ON i.product_id=p.id JOIN receipts AS r ON r.id=i.receipt_id
+            WHERE (:category = '' OR p.category = :category) AND (NOT :compare OR p.id IN (
+                SELECT priced.product_id FROM product_items AS priced JOIN receipts AS sale ON sale.id=priced.receipt_id
+                WHERE priced.quantity_unit IS NOT NULL
+                GROUP BY priced.product_id,priced.quantity_unit HAVING COUNT(DISTINCT sale.merchant_key)>1
             ))
             GROUP BY p.id
-            HAVING ? = '' OR MAX(instr(normalize(i.name), ?)) > 0
-                OR MAX(instr(product_name_key(i.name), ?)) > 0 OR MAX(instr(upper(i.barcode), ?)) > 0
-                OR p.name_key=?
+            HAVING :query = '' OR MAX(instr(normalize(i.name), :normalized)) > 0
+                OR MAX(instr(product_name_key(i.name), :name)) > 0 OR MAX(instr(upper(i.barcode), :barcode)) > 0
+                OR p.name_key=:gtin
             ORDER BY p.name COLLATE NOCASE,p.id""",
-            (category, category, comparable, query, normalize(query) or query, product_name_key(query) or query,
-             query.upper(), f"gtin:{code}"),
+            {"category": category, "compare": comparable, "query": query, "normalized": normalize(query) or query,
+             "name": product_name_key(query) or query, "barcode": query.upper(), "gtin": f"gtin:{code}"},
         )]
 
 
 def prices(path, product_id, summary=False):
     with connect(path) as db:
+        db.create_function("product_name_key", 1, product_name_key, deterministic=True)
         rows = db.execute(
-            """WITH lines AS (
+            f"""WITH {COMPARISON_MATCHES}, lines AS (
                 SELECT r.purchased_on,r.merchant,r.merchant_key,i.receipt_id,i.id,i.quantity,i.quantity_unit,
                     i.unit_price,i.amount,i.discount,
                     CAST(ROUND((i.amount-i.discount) / CAST(i.quantity AS REAL)) AS INTEGER) AS effective_rate
-                FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id WHERE i.product_id=?
+                FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
+                WHERE i.product_id=:product_id OR i.id IN (
+                    SELECT id FROM comparison_matches WHERE product_id=:product_id
+                )
             ), purchase_rates AS (
                 SELECT receipt_id,purchased_on,merchant,merchant_key,quantity_unit,
                     CAST(ROUND(SUM(amount-discount) / SUM(CAST(quantity AS REAL))) AS INTEGER) AS purchase_rate
@@ -818,7 +861,7 @@ def prices(path, product_id, summary=False):
                 lines.amount,lines.discount,lines.effective_rate,ranked.store_rank,ranked.purchase_rate,
                 lines.effective_rate-ranked.previous_rate AS rate_change,lines.receipt_id
             FROM lines JOIN ranked ON lines.receipt_id=ranked.receipt_id AND lines.quantity_unit IS ranked.quantity_unit
-            ORDER BY lines.purchased_on DESC,lines.id DESC""", (product_id,),
+            ORDER BY lines.purchased_on DESC,lines.id DESC""", {"product_id": product_id, "compare": summary},
         )
         history = []
         latest = []
