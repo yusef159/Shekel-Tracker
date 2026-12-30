@@ -138,7 +138,8 @@ const en = {
   invalid_budget: "Budget limits must be positive amounts with up to two decimal places.",
   on_track: "On track", approaching: "Approaching limit", reached: "At limit", exceeded: "Over limit",
   latestPrices: "Store comparison", unknownUnit: "Unspecified unit",
-  lowestPrice: "Best recent price", aboveLowest: "{amount} more", previousPrice: "since previous purchase here",
+  lowestPrice: "Best recent price", aboveLowest: "{amount} more",
+  productPreviousPrice: "Previous purchase", productFirstPrice: "First recorded purchase",
   priceHint: "Latest purchase at each store, after item discounts.",
   noPrices: "No price history found",
   produce: "Produce", dairy: "Dairy & eggs", bakery: "Bakery", protein: "Meat, poultry & fish",
@@ -307,7 +308,8 @@ const he = {
   invalid_budget: "יש להזין סכום חיובי עם עד שתי ספרות אחרי הנקודה.",
   on_track: "בתוך התקציב", approaching: "מתקרב למסגרת", reached: "הגעה למסגרת", exceeded: "חריגה מהמסגרת",
   latestPrices: "השוואת מחירים בין חנויות", unknownUnit: "יחידת מידה לא צוינה",
-  lowestPrice: "המחיר האחרון המשתלם ביותר", aboveLowest: "{amount} יותר", previousPrice: "מאז הקנייה הקודמת כאן",
+  lowestPrice: "המחיר האחרון המשתלם ביותר", aboveLowest: "{amount} יותר",
+  productPreviousPrice: "הקנייה הקודמת", productFirstPrice: "קנייה ראשונה שנרשמה",
   priceHint: "הקנייה האחרונה בכל חנות, אחרי הנחות לפריט.",
   noPrices: "לא נמצאה היסטוריית מחירים",
   produce: "פירות וירקות", dairy: "חלב וביצים", bakery: "לחמים ומאפים", protein: "בשר, עוף ודגים",
@@ -2233,11 +2235,19 @@ function productPrices({history, stores, product}, linkStatus) {
           const best = comparable && difference === 0;
           return `<li class="store-price-card${best ? " best-price" : ""}">
             ${best ? `<span class="best-price-label">${t("lowestPrice")}</span>` : ""}
-            <div class="price-store"><strong>${bdi(item.merchant)}</strong><small>${showDate(item.purchased_on)}</small></div>
+            <div class="price-store"><strong>${bdi(item.merchant)}</strong>
+              <small>${showDate(item.purchased_on)}${item.purchase_time ? ` · ${bdi(item.purchase_time)}` : ""}</small></div>
             <div class="price-value"><strong>${money(item.effective_rate)}</strong>
-              ${item.quantity_unit ? priceMovement(item.rate_change) : ""}
               ${comparable && difference > 0 ? `<small>${t("aboveLowest").replace("{amount}", money(difference))}</small>` : ""}
             </div>
+            ${item.quantity_unit ? `<div class="store-price-change">
+              ${item.previous_rate == null ? `<small>${t("productFirstPrice")}</small>` : `
+                <div class="price-store">
+                  <small>${t("productPreviousPrice")} · ${money(item.previous_rate)}</small>
+                  <small>${showDate(item.previous_date)}${item.previous_time ? ` · ${bdi(item.previous_time)}` : ""}</small>
+                </div>
+                ${priceMovement(item.rate_change)}`}
+            </div>` : ""}
             ${item.recorded_low != null && item.recorded_low < item.effective_rate
               ? `<small class="store-price-low"><span>${t("recordedLow")} <strong>${money(item.recorded_low)}</strong></span>
                 ${showDate(item.recorded_low_date)}</small>` : ""}

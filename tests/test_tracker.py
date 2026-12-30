@@ -436,6 +436,9 @@ class TrackerTests(unittest.TestCase):
         report = self.client.get(f"/api/products/{milk['id']}/prices?summary=1").json
         self.assertEqual({row["merchant"]: row["effective_rate"] for row in report["stores"]},
                          {"Market A": 900, "Market B": 600})
+        by_store = {row["merchant"]: row for row in report["stores"]}
+        self.assertEqual((by_store["Market A"]["previous_rate"], by_store["Market A"]["rate_change"]), (800, 100))
+        self.assertIsNone(by_store["Market B"]["previous_rate"])
         self.assertEqual([(row["effective_rate"], row["rate_change"], row["discount"]) for row in report["history"]],
                          [(600, None, 100), (1000, 200, 0), (800, 0, 100), (800, None, 0)])
         by_weight = {"merchant": "Market A", "date": "2026-05-21", "total": "10",
@@ -446,6 +449,38 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual({(row["merchant"], row["quantity_unit"]): row["effective_rate"] for row in report["stores"]},
                          {("Market A", "piece"): 900, ("Market B", "piece"): 600, ("Market A", "kg"): 2000})
         self.assertIsNone(report["history"][0]["rate_change"])
+
+    def test_product_store_price_updates_after_saved_scan_in_purchase_time_order(self):
+        def scan_purchase(store, name, time, amount):
+            draft = {"merchant": store, "date": "2026-05-20", "total": amount,
+                     "metadata": {"purchase_time": time},
+                     "items": [{"name": name, "barcode": "012345678905", "quantity": "1",
+                                "quantity_unit": "piece", "amount": amount}]}
+            with patch.object(ocr, "scan", return_value=draft):
+                upload = {"receipt": (io.BytesIO(photo() + f"{store}{time}".encode()), "receipt.png")}
+                result = self.client.post("/api/scan", data=upload, headers=self.headers)
+            self.assertEqual(result.status_code, 200, result.json)
+            saved = self.save(result.json)
+            self.assertEqual(saved.status_code, 201, saved.json)
+
+        def store_prices():
+            product, = self.client.get("/api/products").json
+            response = self.client.get(f"/api/products/{product['id']}/prices?summary=1")
+            return {row["merchant"]: row for row in response.json["stores"]}
+
+        scan_purchase("Market A", "חלב", "09:00", "8.00")
+        scan_purchase("Market B", "חלב", "11:00", "5.00")
+        scan_purchase("Market A", "חלב 3%", "16:00", "9.50")
+        latest = store_prices()["Market A"]
+        self.assertEqual((latest["effective_rate"], latest["previous_rate"], latest["rate_change"]), (950, 800, 150))
+        self.assertEqual((latest["previous_date"], latest["previous_time"]), ("2026-05-20", "09:00"))
+
+        scan_purchase("Market A", "חלב", "12:00", "10.00")
+        stores = store_prices()
+        latest = stores["Market A"]
+        self.assertEqual((latest["purchase_time"], latest["previous_time"]), ("16:00", "12:00"))
+        self.assertEqual((latest["effective_rate"], latest["previous_rate"], latest["rate_change"]), (950, 1000, -50))
+        self.assertIsNone(stores["Market B"]["rate_change"])
 
     def test_product_category_filter_lists_all_matches_and_combines_with_search(self):
         items = [{"name": f"Snack {index:03}", "quantity": "1", "amount": "1", "category": "snacks"}

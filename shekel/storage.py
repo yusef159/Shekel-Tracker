@@ -1069,27 +1069,35 @@ def prices(path, product_id, summary=False):
         rows = db.execute(
             """WITH lines AS (
                 SELECT r.purchased_on,r.merchant,r.merchant_key,i.receipt_id,i.id,i.quantity,i.quantity_unit,
-                    i.unit_price,i.amount,i.discount,
+                    i.unit_price,i.amount,i.discount,json_extract(m.data,'$.purchase_time') AS purchase_time,
                     CAST(ROUND((i.amount-i.discount) / CAST(i.quantity AS REAL)) AS INTEGER) AS effective_rate
                 FROM items AS i JOIN receipts AS r ON r.id=i.receipt_id
+                LEFT JOIN receipt_metadata AS m ON m.receipt_id=r.id
                 WHERE i.product_id IN (SELECT value FROM json_each(:members))
             ), purchase_rates AS (
-                SELECT receipt_id,purchased_on,merchant,merchant_key,quantity_unit,
+                SELECT receipt_id,purchased_on,merchant,merchant_key,quantity_unit,purchase_time,
                     CAST(ROUND(SUM(amount-discount) / SUM(CAST(quantity AS REAL))) AS INTEGER) AS purchase_rate
                 FROM lines GROUP BY receipt_id,quantity_unit
+            ), ordered_purchases AS (
+                SELECT *, CASE WHEN COUNT(purchase_time) OVER day = COUNT(*) OVER day
+                    THEN time(purchase_time) END AS order_time
+                FROM purchase_rates WINDOW day AS (PARTITION BY merchant_key,quantity_unit,purchased_on)
             ), ranked AS (
                 SELECT *, ROW_NUMBER() OVER recent AS store_rank,
-                    LEAD(purchase_rate) OVER recent AS previous_rate
-                FROM purchase_rates WINDOW recent AS (
-                    PARTITION BY merchant_key,quantity_unit ORDER BY purchased_on DESC,receipt_id DESC
+                    LEAD(purchase_rate) OVER recent AS previous_rate,
+                    LEAD(purchased_on) OVER recent AS previous_date,
+                    LEAD(purchase_time) OVER recent AS previous_time
+                FROM ordered_purchases WINDOW recent AS (
+                    PARTITION BY merchant_key,quantity_unit ORDER BY purchased_on DESC,order_time DESC,receipt_id DESC
                 )
             )
             SELECT lines.purchased_on,lines.merchant,lines.merchant_key,lines.quantity,lines.quantity_unit,lines.unit_price,
                 lines.amount,lines.discount,lines.effective_rate,ranked.store_rank,ranked.purchase_rate,
+                    ranked.purchase_time,ranked.previous_rate,ranked.previous_date,ranked.previous_time,
                 lines.effective_rate-ranked.previous_rate AS rate_change,
                 ranked.purchase_rate-ranked.previous_rate AS purchase_rate_change,lines.receipt_id
             FROM lines JOIN ranked ON lines.receipt_id=ranked.receipt_id AND lines.quantity_unit IS ranked.quantity_unit
-            ORDER BY lines.purchased_on DESC,lines.id DESC""", {"members": members},
+            ORDER BY lines.purchased_on DESC,ranked.order_time DESC,lines.receipt_id DESC,lines.id DESC""", {"members": members},
         )
         history = []
         latest = []
@@ -1115,8 +1123,10 @@ def prices(path, product_id, summary=False):
             stores = []
             for row in latest:
                 store = {"merchant": row["merchant"], "purchased_on": row["purchased_on"],
-                         "quantity_unit": row["quantity_unit"], "effective_rate": row["purchase_rate"],
-                         "rate_change": row["purchase_rate_change"]}
+                         "purchase_time": row["purchase_time"], "quantity_unit": row["quantity_unit"],
+                         "effective_rate": row["purchase_rate"], "rate_change": row["purchase_rate_change"],
+                         "previous_rate": row["previous_rate"], "previous_date": row["previous_date"],
+                         "previous_time": row["previous_time"]}
                 if row["quantity_unit"] is not None:
                     low = lows[(row["merchant_key"], row["quantity_unit"])]
                     store.update(recorded_low=low["purchase_rate"], recorded_low_date=low["purchased_on"])

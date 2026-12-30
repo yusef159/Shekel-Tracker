@@ -10,7 +10,7 @@ Use **Products** to search by a previously purchased name or barcode. Matching g
 
 **Possible product matches** flags similar receipt names in Products. Choose **Review match** to compare the items before linking them, or **Dismiss** to hide the suggestion. When confirming a link, choose which name appears in Products. Adding another version lets you choose from the names in both groups.
 
-Turn on **Compare supermarkets** to find products purchased at two or more stores. Each product shows its store and purchase counts. The comparison shows the latest recorded effective price and date for each store and unit, with a best price when at least two stores used the same known unit. It also shows the date of a lower historical price when one was recorded.
+Turn on **Compare supermarkets** to find products purchased at two or more stores. Each product shows its store and purchase counts. Open a product to see each store’s latest price and how it changed from the previous purchase in the same unit. A saved receipt updates the price comparison. The comparison also highlights the best latest price for each known unit and shows the date of a lower historical price when one was recorded.
 
 Use **Shopping list** to plan the next trip. Select a product from your receipts to use its price history, or type a name to keep an unmatched item on the list. Set quantities in pieces or kilograms and check off anything you have already bought. The cheapest basket can split items across stores. The store ranking also shows every store's one-stop total or partial subtotal and identifies the items it couldn't price.
 
