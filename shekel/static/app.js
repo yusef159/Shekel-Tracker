@@ -30,6 +30,7 @@ const en = {
   newPriceAlerts: "New price alerts", showAllPriceAlerts: "Show older alerts",
   overview: "Overview", receipts: "Receipts", products: "Products", navigation: "Navigation",
   shopping: "Shopping list", shoppingNav: "List", shoppingProduct: "Product name or barcode",
+  shoppingItems: "Items on your list", shoppingProgress: "{checked} of {total} checked", shoppingBasket: "Basket estimate",
   shoppingQuantity: "Quantity", shoppingUnit: "Unit", shoppingKg: "Kilograms",
   shoppingAdd: "Add to list", shoppingEdit: "Edit item", shoppingSave: "Save item",
   shoppingRemove: "Remove item", shoppingMatched: "Using receipt history",
@@ -200,6 +201,7 @@ const he = {
   newPriceAlerts: "התראות מחיר חדשות", showAllPriceAlerts: "הצגת התראות קודמות",
   overview: "סקירה", receipts: "קבלות", products: "מוצרים", navigation: "ניווט",
   shopping: "רשימת קניות", shoppingNav: "רשימה", shoppingProduct: "שם מוצר או ברקוד",
+  shoppingItems: "פריטים ברשימה", shoppingProgress: "{checked} מתוך {total} סומנו", shoppingBasket: "אומדן לסל",
   shoppingQuantity: "כמות", shoppingUnit: "יחידת מידה", shoppingKg: "קילוגרמים",
   shoppingAdd: "הוספה לרשימה", shoppingEdit: "עריכת פריט", shoppingSave: "שמירת פריט",
   shoppingRemove: "הסרת פריט", shoppingMatched: "מבוסס על היסטוריית הקבלות",
@@ -1193,16 +1195,18 @@ async function dismissLinkSuggestion(button) {
 
 function shoppingRecommendation({items, stores, recommendation}) {
   const active = items.filter((item) => !item.checked);
-  if (!active.length) return `<p class="hint">${t(items.length ? "shoppingDone" : "shoppingEmpty")}</p>`;
+  if (!active.length) return `<section class="card shopping-panel shopping-best" aria-labelledby="shopping-best-title">
+    <div class="shopping-panel-title">${icon("basket")}<h2 id="shopping-best-title">${t("shoppingBasket")}</h2></div>
+    <p class="shopping-note">${t(items.length ? "shoppingDone" : "shoppingEmpty")}</p>
+  </section>`;
   const byId = new Map(active.map((item) => [item.id, item]));
   const byStore = new Map(stores.map((store) => [store.key, store.name]));
   const {total, missing, stops, one_stop, one_stop_total, savings} = recommendation;
   const storeNames = (keys) => keys.map((key) => bdi(byStore.get(key))).join(" · ");
-  return `<section class="card shopping-best" aria-labelledby="shopping-best-title">
-      <div class="shopping-heading"><h2 id="shopping-best-title">${t(missing.length ? "shoppingPartial" : "shoppingCheapest")}</h2>
-        ${total === null ? "" : `<strong>${money(total)}</strong>`}</div>
-      <p class="hint">${t("shoppingBasis")}</p>
-      ${total === null ? `<p class="hint">${t("shoppingNoEstimate")}</p>` : ""}
+  const title = total === null ? "shoppingBasket" : missing.length ? "shoppingPartial" : "shoppingCheapest";
+  return `<section class="card shopping-panel shopping-best" aria-labelledby="shopping-best-title">
+      <div class="shopping-panel-title">${icon("basket")}<h2 id="shopping-best-title">${t(title)}</h2></div>
+      ${total === null ? `<p class="shopping-note">${t("shoppingNoEstimate")}</p>` : `<strong class="shopping-total">${money(total)}</strong>`}
       ${stops.map((stop) => `<section class="shopping-stop">
         <div class="shopping-heading"><h3>${bdi(byStore.get(stop.store))}</h3><strong>${money(stop.total)}</strong></div>
         <ul>${stop.items.map((line) => `<li>
@@ -1211,27 +1215,32 @@ function shoppingRecommendation({items, stores, recommendation}) {
           ${line.tied_stores.length ? `<p class="hint">${t("shoppingSamePrice").replace("{stores}", storeNames(line.tied_stores))}</p>` : ""}
         </li>`).join("")}</ul>
       </section>`).join("")}
-      ${missing.length ? `<p class="shopping-gap">${t("shoppingMissing")} · ${missing.map((id) => bdi(byId.get(id).name)).join(" · ")}</p>` : ""}
+      ${missing.length ? `<div class="shopping-unpriced">
+        <strong>${t("shoppingMissing")}</strong>
+        <p>${missing.map((id) => bdi(byId.get(id).name)).join(" · ")}</p>
+      </div>` : ""}
       ${one_stop.length && (savings > 0 || one_stop.length > 1) ? `<div class="shopping-stop">
         <div class="shopping-heading"><h3>${t("shoppingOneStop")}</h3><strong>${money(one_stop_total)}</strong></div>
         <p>${storeNames(one_stop)}</p>
         ${savings > 0 ? `<p class="shopping-savings">${t("shoppingSavings").replace("{amount}", money(savings))}</p>` : ""}
       </div>` : ""}
-      ${!one_stop.length && stores.length ? `<p class="hint">${t("shoppingNoOneStop")}</p>` : ""}
+      ${total !== null && !one_stop.length && stores.length ? `<p class="shopping-note">${t("shoppingNoOneStop")}</p>` : ""}
+      <p class="hint shopping-basis">${t("shoppingBasis")}</p>
     </section>
-    <section class="card" aria-labelledby="shopping-rank-title">
-      <h2 id="shopping-rank-title">${t("shoppingRank")}</h2>
-      ${stores.length ? stores.map((store) => `
+    <section class="card shopping-panel shopping-ranking" aria-labelledby="shopping-rank-title">
+      <div class="shopping-panel-title">${icon("chart")}<h2 id="shopping-rank-title">${t("shoppingRank")}</h2></div>
+      ${stores.length ? `<div class="shopping-stores">${stores.map((store) => `
         <details class="shopping-store">
           <summary>
             <span>${store.rank ? `<span class="shopping-rank">${countFormat.format(store.rank)}.</span> ` : ""}<strong>${bdi(store.name)}</strong>
               <small>${t("shoppingCoverage").replace("{covered}", countFormat.format(store.covered)).replace("{total}", countFormat.format(active.length))}</small>
             </span>
-            <span>${store.total === null ? `<small>${t("shoppingMissing")}</small>`
+            <span class="shopping-store-price">${store.total === null ? `<small>${t("shoppingMissing")}</small>`
               : `<strong>${money(store.total)}</strong>${store.complete ? "" : `<small>${t("shoppingPartial")}</small>`}`}</span>
+            <span class="shopping-chevron" aria-hidden="true"></span>
           </summary>
           <ul>${store.items.map((entry) => shoppingStoreItem(byId.get(entry.item_id), entry)).join("")}</ul>
-        </details>`).join("") : `<p class="hint">${t("shoppingNoStores")}</p>`}
+        </details>`).join("")}</div>` : `<p class="shopping-note">${t("shoppingNoStores")}</p>`}
     </section>`;
 }
 
@@ -1269,7 +1278,11 @@ function shoppingStoreItem(item, {price, subtotal}) {
 
 async function mountShopping(container) {
   container.innerHTML = `<div class="shopping-page">
-    <section class="card">
+    <section class="card shopping-panel shopping-list" aria-labelledby="shopping-list-title">
+      <header class="shopping-list-header">
+        <div class="shopping-panel-title">${icon("receipt")}<h2 id="shopping-list-title">${t("shoppingItems")}</h2></div>
+        <span id="shopping-progress" class="shopping-progress" role="status" hidden></span>
+      </header>
       <form class="shopping-form" id="shopping-form">
         <label class="shopping-name">${t("shoppingProduct")}
           <input name="itemName" maxlength="160" dir="auto" autocomplete="off" required aria-controls="shopping-matches"></label>
@@ -1278,7 +1291,7 @@ async function mountShopping(container) {
         <label>${t("shoppingQuantity")}<input name="quantity" type="number" dir="ltr" min="1" max="100000" step="1" value="1" required></label>
         <label>${t("shoppingUnit")}<select name="unit"><option value="piece">${t("pieces")}</option>
           <option value="kg">${t("shoppingKg")}</option></select></label>
-        <div class="shopping-actions"><button class="button primary" type="submit">${t("shoppingAdd")}</button>
+        <div class="shopping-actions"><button class="button primary" type="submit">${icon("plus")}<span>${t("shoppingAdd")}</span></button>
           <button class="button secondary" id="shopping-cancel" type="button" hidden>${t("cancel")}</button></div>
       </form>
       <p id="shopping-error" class="error" role="alert" hidden></p>
@@ -1290,9 +1303,11 @@ async function mountShopping(container) {
   const {itemName, quantity, unit} = form.elements;
   const matches = $("shopping-matches");
   const list = $("shopping-items");
+  const progress = $("shopping-progress");
   const results = $("shopping-results");
   const error = $("shopping-error");
   const cancel = $("shopping-cancel");
+  const submitLabel = form.querySelector("[type=submit] span");
   let items = [];
   let productId = null;
   let editId;
@@ -1318,7 +1333,7 @@ async function mountShopping(container) {
     updateUnit();
     clearMatches();
     message($("shopping-match-status"));
-    form.querySelector("[type=submit]").textContent = t("shoppingAdd");
+    submitLabel.textContent = t("shoppingAdd");
     cancel.hidden = true;
   }
 
@@ -1326,12 +1341,16 @@ async function mountShopping(container) {
     const data = await api("/api/shopping-list");
     if (!form.isConnected) return;
     items = data.items;
+    progress.textContent = items.length ? t("shoppingProgress")
+      .replace("{checked}", countFormat.format(items.filter((item) => item.checked).length))
+      .replace("{total}", countFormat.format(items.length)) : "";
+    progress.hidden = !items.length;
     list.innerHTML = items.map((item) => `<li data-shopping-id="${item.id}">
       <label><input type="checkbox" ${item.checked ? "checked" : ""}>
-        <span><strong>${bdi(item.name)}</strong> · ${shoppingMeasure(item)}</span></label>
+        <span class="shopping-item-name"><strong>${bdi(item.name)}</strong><small>${shoppingMeasure(item)}</small></span></label>
       <div class="shopping-actions">
         <button type="button" class="link-button" data-shopping-edit>${t("shoppingEdit")}</button>
-        <button type="button" class="link-button" data-shopping-remove>${t("shoppingRemove")}</button>
+        <button type="button" class="link-button shopping-remove" data-shopping-remove>${t("shoppingRemove")}</button>
       </div>
     </li>`).join("");
     results.innerHTML = shoppingRecommendation(data);
@@ -1428,7 +1447,7 @@ async function mountShopping(container) {
     unit.value = item.unit;
     updateUnit();
     if (item.matched) message($("shopping-match-status"), "shoppingMatched");
-    form.querySelector("[type=submit]").textContent = t("shoppingSave");
+    submitLabel.textContent = t("shoppingSave");
     cancel.hidden = false;
     itemName.focus();
   });
