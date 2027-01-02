@@ -6,12 +6,23 @@ from functools import partial
 from pathlib import Path
 
 import click
-from flask import Flask, Response, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, jsonify, render_template, request, send_from_directory
 
 from . import analytics, ocr, receipt_import, shopping, storage
 
 PREFERENCE_OPTIONS = {"language": ("en", "he"), "theme": ("light", "dark"), "scan_model": tuple(ocr.SCAN_MODELS)}
 DEFAULT_PREFERENCES = {name: values[0] for name, values in PREFERENCE_OPTIONS.items()}
+
+
+def _asset_version(static_folder):
+    root = Path(static_folder)
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+            with path.open("rb") as asset:
+                digest.update(hashlib.file_digest(asset, "sha256").digest())
+    return digest.hexdigest()[:16]
 
 
 def create_app(config=None):
@@ -24,6 +35,7 @@ def create_app(config=None):
     if config:
         app.config.update(config)
     storage.initialize(app.config["DATABASE"])
+    asset_version = _asset_version(app.static_folder)
 
     @app.before_request
     def require_request_header():
@@ -44,8 +56,15 @@ def create_app(config=None):
         return response
 
     @app.get("/")
+    @app.get("/static/index.html")
     def index():
-        return send_from_directory(app.static_folder, "index.html")
+        return render_template("index.html", asset_version=asset_version)
+
+    @app.get("/static/releases/<version>/<path:filename>")
+    def release_asset(version, filename):
+        if version != asset_version:
+            abort(404)
+        return send_from_directory(app.static_folder, filename)
 
     @app.get("/sw.js")
     def worker():

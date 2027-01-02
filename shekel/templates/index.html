@@ -10,9 +10,9 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
   <link rel="icon" href="/static/icon-192.png">
-  <link rel="preload" href="/static/style.css" as="style">
-  <link rel="modulepreload" href="/static/app.js">
-  <script type="module" src="/static/launch.js"></script>
+  <link rel="preload" href="{{ url_for('release_asset', version=asset_version, filename='style.css') }}" as="style">
+  <link rel="modulepreload" href="{{ url_for('release_asset', version=asset_version, filename='app.js') }}">
+  <script type="module" src="{{ url_for('release_asset', version=asset_version, filename='launch.js') }}"></script>
   <style>
     html[data-launching] { background: #f8f6ff; }
     html[data-launching] body > :not(#app-launch) { visibility: hidden; }

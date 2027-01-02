@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import re
 import tempfile
 import unittest
 from email.message import EmailMessage
@@ -56,6 +57,20 @@ class TrackerTests(unittest.TestCase):
 
     def save(self, draft):
         return self.client.post("/api/receipts", json=draft, headers=self.headers)
+
+    def test_frontend_loads_scripts_and_styles_from_one_release(self):
+        with self.client.get("/") as page:
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page.headers["Cache-Control"], "no-store")
+            urls = re.findall(r'"(/static/releases/[a-f0-9]{16}/)([^"/]+)"', page.text)
+        self.assertEqual({filename for _, filename in urls}, {"style.css", "app.js", "launch.js"})
+        prefixes = {prefix for prefix, _ in urls}
+        self.assertEqual(len(prefixes), 1)
+        prefix = prefixes.pop()
+        for filename in ("style.css", "app.js", "launch.js", "pull-to-refresh.js", "icons/storefront.png"):
+            with self.client.get(prefix + filename) as asset:
+                self.assertEqual(asset.status_code, 200, filename)
+        self.assertEqual(self.client.get("/static/releases/old/app.js").status_code, 404)
 
     def test_edit_saved_receipt_updates_detail_and_spending_in_place(self):
         draft = self.draft()
