@@ -173,6 +173,13 @@ def create_app(config=None):
                 return jsonify(error="invalid_date"), 400
         return jsonify(storage.receipts(app.config["DATABASE"], month))
 
+    @app.get("/api/store-purchases")
+    def store_purchases():
+        merchant_key = request.args.get("merchant")
+        if merchant_key is None:
+            return jsonify(error="invalid_merchant"), 400
+        return jsonify(storage.store_purchases(app.config["DATABASE"], merchant_key))
+
     @app.post("/api/receipts")
     @app.put("/api/receipts/<int:receipt_id>")
     def save_receipt(receipt_id=None):

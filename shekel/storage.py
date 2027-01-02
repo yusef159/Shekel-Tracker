@@ -810,6 +810,36 @@ def receipts(path, month=None):
         return _receipt_rows(db, month)
 
 
+def store_purchases(path, merchant_key):
+    with connect(path) as db:
+        rows = db.execute(
+            """WITH trips AS (
+                SELECT r.id,r.purchased_on,r.total,json_extract(m.data,'$.purchase_time') AS purchase_time
+                FROM receipts AS r LEFT JOIN receipt_metadata AS m ON m.receipt_id=r.id
+                WHERE r.merchant_key=?
+            ), ordered_trips AS (
+                SELECT *, CASE WHEN COUNT(purchase_time) OVER day = COUNT(*) OVER day
+                    THEN time(purchase_time) END AS order_time
+                FROM trips WINDOW day AS (PARTITION BY purchased_on)
+            )
+            SELECT r.id AS receipt_id,r.purchased_on,r.total,r.purchase_time,i.id AS item_id,
+                i.name,i.quantity,i.quantity_unit,i.unit_price,i.amount,i.discount,i.barcode
+            FROM ordered_trips AS r LEFT JOIN items AS i ON i.receipt_id=r.id
+            ORDER BY r.purchased_on DESC,r.order_time DESC,r.id DESC,i.id""", (merchant_key,),
+        )
+        purchases = {}
+        for row in rows:
+            receipt_id = row["receipt_id"]
+            if receipt_id not in purchases:
+                purchases[receipt_id] = {"id": receipt_id, "purchased_on": row["purchased_on"],
+                                         "total": row["total"], "purchase_time": row["purchase_time"], "items": []}
+            if row["item_id"] is not None:
+                purchases[receipt_id]["items"].append({field: row[field] for field in (
+                    "name", "quantity", "quantity_unit", "unit_price", "amount", "discount", "barcode",
+                )})
+        return list(purchases.values())
+
+
 def _journal(db, month, include_breakdown=False):
     receipts = _receipt_rows(db, month)
     categories = [dict(row) for row in db.execute(

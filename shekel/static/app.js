@@ -29,6 +29,8 @@ const en = {
   invalid_alert_settings: "Use a percentage from 1 to 100 and a purchase count from 2 to 30.",
   newPriceAlerts: "New price alerts", showAllPriceAlerts: "Show older alerts",
   overview: "Overview", receipts: "Receipts", products: "Products", navigation: "Navigation",
+  storesNav: "Stores", noSavedStores: "No stores yet", loadingStore: "Loading purchases…",
+  viewReceipt: "View receipt", retry: "Try again",
   shopping: "Shopping list", shoppingNav: "List", shoppingProduct: "Product name or barcode",
   shoppingItems: "Items on your list", shoppingProgress: "{checked} of {total} checked", shoppingBasket: "Basket estimate",
   shoppingQuantity: "Quantity", shoppingUnit: "Unit", shoppingKg: "Kilograms",
@@ -200,6 +202,8 @@ const he = {
   invalid_alert_settings: "יש להזין אחוז בין 1 ל־100 ומספר קניות בין 2 ל־30.",
   newPriceAlerts: "התראות מחיר חדשות", showAllPriceAlerts: "הצגת התראות קודמות",
   overview: "סקירה", receipts: "קבלות", products: "מוצרים", navigation: "ניווט",
+  storesNav: "חנויות", noSavedStores: "אין עדיין חנויות", loadingStore: "טוען קניות…",
+  viewReceipt: "הצגת קבלה", retry: "ניסיון נוסף",
   shopping: "רשימת קניות", shoppingNav: "רשימה", shoppingProduct: "שם מוצר או ברקוד",
   shoppingItems: "פריטים ברשימה", shoppingProgress: "{checked} מתוך {total} סומנו", shoppingBasket: "אומדן לסל",
   shoppingQuantity: "כמות", shoppingUnit: "יחידת מידה", shoppingKg: "קילוגרמים",
@@ -602,6 +606,51 @@ function receiptHistory(receipts, selectedMonth) {
     <h2>${showMonth(period)}</h2>${receiptRows(rows)}</section>`).join("");
 }
 
+function storeList(receipts, openStores) {
+  if (!receipts.length) return empty("noSavedStores", "firstReceipt", "storefront");
+  const stores = new Map();
+  for (const {merchant_key: key, merchant} of receipts) {
+    if (!stores.has(key)) stores.set(key, {key, merchant, count: 0});
+    stores.get(key).count++;
+  }
+  const sorted = [...stores.values()].sort((a, b) => a.merchant.localeCompare(b.merchant, language));
+  return sorted.map(({key, merchant, count}) => `<details class="store-history" data-store="${escapeHTML(key)}" ${openStores.has(key) ? "open" : ""}>
+    <summary class="receipt-row"><span class="metric-icon">${icon("storefront")}</span>
+      <span><b>${bdi(merchant)}</b><small>${tripCount(count)}</small></span>
+      <span class="date-filter-chevron" aria-hidden="true"></span></summary>
+    <div class="store-purchases"></div>
+  </details>`).join("");
+}
+
+function storePurchase({id, purchased_on: date, purchase_time: time, total, items}) {
+  return `<section class="store-purchase">
+    <button type="button" class="receipt-row" data-receipt="${id}" aria-label="${escapeHTML(`${t("viewReceipt")} · ${formatDate(date)}${time ? ` · ${time}` : ""} · ${moneyFormat.format(total / 100)}`)}">
+      <span class="metric-icon">${icon("receipt")}</span><span><b>${showDate(date)}</b>${time ? `<small>${bdi(time)}</small>` : ""}</span>
+      <strong>${money(total)}</strong>${icon("right")}</button>
+    ${savedReceiptItems(items)}
+  </section>`;
+}
+
+async function loadStorePurchases(store) {
+  const content = store.querySelector(".store-purchases");
+  if (content.dataset.loaded || content.hasAttribute("aria-busy")) return;
+  content.setAttribute("aria-busy", "true");
+  content.innerHTML = `<p class="hint" role="status">${t("loadingStore")}</p>`;
+  try {
+    const query = new URLSearchParams({merchant: store.dataset.store});
+    const purchases = await api(`/api/store-purchases?${query}`);
+    if (!store.isConnected) return;
+    content.innerHTML = purchases.length ? purchases.map(storePurchase).join("") : empty("noReceipts", null, "receipt");
+    content.dataset.loaded = "true";
+  } catch (error) {
+    if (!store.isConnected) return;
+    content.innerHTML = `<p class="error" role="alert"></p><button type="button" class="link-button" data-retry-store>${t("retry")}</button>`;
+    message(content.querySelector(".error"), error.message);
+  } finally {
+    content.removeAttribute("aria-busy");
+  }
+}
+
 function metric(label, value, help, glyph, tone) {
   return `<article class="card metric" data-tone="${tone}">
     <h2 class="metric-label"><span class="metric-icon">${icon(glyph)}</span>${t(label)}</h2>
@@ -807,7 +856,7 @@ function trendTicks(trend, timeline) {
     const label = span > 12 ? shortMonth(period) : chartMonthFormat.format(new Date(`${period}-01T00:00:00Z`));
     return `<li style="--point-x:${position(period) * 100}%"
       aria-label="${escapeHTML(recorded.has(period) ? showMonth(period) : `${showMonth(period)} · ${t("noSavedReceipts")}`)}"
-      ${index === picked ? 'class="trend-selected-month" aria-current="date"' : ""}>${label}</li>`;
+      ${index === picked ? 'class="trend-selected-month" aria-current="date"' : ""}><bdi>${label}</bdi></li>`;
   }).join("");
 }
 
@@ -819,7 +868,7 @@ function trendPlot(trend) {
   return `<div class="trend-chart">
     <div class="trend-axis" aria-hidden="true">${[scale, scale / 2, 0].map((value) =>
       `<bdi>${chartMoneyFormat.format(value / 100)}</bdi>`).join("")}</div>
-    <div class="trend-scroll">
+    <div class="trend-scroll" dir="ltr">
       <div class="trend-timeline" style="--trend-min-width:${span > 6 ? Math.min(span, 120) * 36 : 0}px">
         <div class="trend-plot">
           <canvas aria-hidden="true"></canvas>
@@ -843,11 +892,10 @@ function mountSpendingTrend(trend) {
   if (!canvas) return;
   const plot = canvas.parentElement;
   const {selected, position} = trendTimeline(trend);
-  const direction = getComputedStyle(chart).direction;
   const scroll = chart.querySelector(".trend-scroll");
   const scrollHint = chart.querySelector(".trend-scroll-hint");
   const center = position(selected.month) * plot.clientWidth - scroll.clientWidth / 2;
-  scroll.scrollLeft = Math.max(0, center) * (direction === "rtl" ? -1 : 1);
+  scroll.scrollLeft = Math.max(0, center);
   const scale = trendScale(trend);
   const context = canvas.getContext("2d");
   if (context) {
@@ -875,9 +923,8 @@ function mountSpendingTrend(trend) {
       let previousMonth = -2;
       for (const {month: period, trips, total} of trend) {
         if (!trips) continue;
-        const offset = position(period);
         const ordinal = monthIndex(period);
-        const x = width * (direction === "rtl" ? 1 - offset : offset);
+        const x = width * position(period);
         const y = height * (1 - total / scale);
         if (ordinal === previousMonth + 1) context.lineTo(x, y);
         else context.moveTo(x, y);
@@ -929,7 +976,7 @@ function mountSpendingTrend(trend) {
       if (event.key === "Home") points[0].focus();
       else if (event.key === "End") points.at(-1).focus();
       else {
-        const step = (event.key === "ArrowRight") === (direction === "ltr") ? 1 : -1;
+        const step = event.key === "ArrowRight" ? 1 : -1;
         points[points.indexOf(point) + step]?.focus();
       }
     });
@@ -1463,8 +1510,9 @@ async function mountShopping(container) {
 
 async function render() {
   const ticket = ++viewCounter;
-  const page = ["receipts", "products", "shopping", "settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
-  $("page-title").textContent = t(page);
+  const route = location.hash.slice(1);
+  const page = ["receipts", "stores", "products", "shopping", "settings"].includes(route) ? route : "overview";
+  $("page-title").textContent = t(page === "stores" ? "storesNav" : page);
   $("month-toolbar").hidden = !["overview", "receipts"].includes(page);
   $("receipt-date-filter").hidden = page !== "receipts";
   $("month-control").hidden = page !== "overview";
@@ -1486,6 +1534,7 @@ async function render() {
   message($("page-error"));
   trendObserver?.disconnect();
   trendObserver = undefined;
+  const openStores = new Set([...$("view").querySelectorAll(".store-history[open]")].map((store) => store.dataset.store));
   $("view").replaceChildren();
   if (page === "settings") {
     void loadAlertSettings();
@@ -1530,6 +1579,11 @@ async function render() {
       const receipts = await api(`/api/receipts${filter}`);
       if (ticket !== viewCounter) return;
       $("view").innerHTML = `<div class="card recent" data-tone="rose">${receiptHistory(receipts, selectedMonth)}</div>`;
+    } else if (page === "stores") {
+      const receipts = await api("/api/receipts");
+      if (ticket !== viewCounter) return;
+      $("view").innerHTML = `<div class="card recent stores-card" data-tone="amber">${storeList(receipts, openStores)}</div>`;
+      $("view").querySelectorAll(".store-history[open]").forEach(loadStorePurchases);
     } else {
       const range = panelState.trendRange;
       const query = new URLSearchParams({month, compare: comparisonMonth ?? shiftedMonth(-1) ?? month, range});
@@ -2169,6 +2223,18 @@ function receiptMetadata(metadata) {
   </details>`;
 }
 
+function savedReceiptItems(items) {
+  return `<ul class="saved-receipt-items">${items.map((item) => `<li>
+    <div class="saved-receipt-item"><strong>${bdi(item.name)}</strong>
+      <div class="saved-receipt-item-meta"><span>${quantityText(item)}</span>
+        ${item.unit_price != null ? `<span>${money(item.unit_price)} ${rateUnit(item)}</span>` : ""}</div>
+      ${barcodeText(item)}
+    </div>
+    <div class="saved-receipt-item-price"><strong>${money(item.amount - item.discount)}</strong>
+      ${item.discount ? `<small>${t("lineTotal")} · <s>${money(item.amount)}</s></small>` : ""}</div>
+  </li>`).join("")}</ul>`;
+}
+
 function savedReceipt(receipt) {
   const {metadata = {}, items, discount, adjustment, purchased_on: date, total} = receipt;
   const itemTotal = items.reduce((sum, item) => sum + item.amount - item.discount, 0);
@@ -2183,15 +2249,7 @@ function savedReceipt(receipt) {
       <div class="saved-receipt-items-heading">
         <h3 id="saved-receipt-items-title">${t("lineItems")}</h3><span aria-hidden="true">${countFormat.format(items.length)}</span>
       </div>
-      <ul class="saved-receipt-items">${items.map((item) => `<li>
-        <div class="saved-receipt-item"><strong>${bdi(item.name)}</strong>
-          <div class="saved-receipt-item-meta"><span>${quantityText(item)}</span>
-            ${item.unit_price != null ? `<span>${money(item.unit_price)} ${rateUnit(item)}</span>` : ""}</div>
-          ${barcodeText(item)}
-        </div>
-        <div class="saved-receipt-item-price"><strong>${money(item.amount - item.discount)}</strong>
-          ${item.discount ? `<small>${t("lineTotal")} · <s>${money(item.amount)}</s></small>` : ""}</div>
-      </li>`).join("")}</ul>
+      ${savedReceiptItems(items)}
       ${discount || adjustment ? `<dl class="saved-receipt-totals">
         <div><dt>${t("itemsSubtotal")}</dt><dd>${money(itemTotal)}</dd></div>
         ${discount ? `<div><dt>${t("receiptDiscount").replace(" (₪)", "")}</dt><dd>${money(-discount)}</dd></div>` : ""}
@@ -2621,6 +2679,11 @@ $("view").addEventListener("click", (event) => {
   if (event.target.closest("[data-all-receipts]")) receiptMonth = null;
   const button = event.target.closest("button");
   if (button?.matches("[data-receipt], [data-product]")) showDetails(button);
+  if (button?.hasAttribute("data-retry-store")) {
+    const store = button.closest(".store-history");
+    store.querySelector("summary").focus({preventScroll: true});
+    void loadStorePurchases(store);
+  }
   if (button?.hasAttribute("data-dismiss-suggestion")) void dismissLinkSuggestion(button);
   if (button?.id === "comparison-month-choice") openMonthPicker(button);
   if (button?.id === "edit-budget") openBudgetDialog(button);
@@ -2633,6 +2696,10 @@ $("view").addEventListener("click", (event) => {
       .finally(() => { button.disabled = false; });
   }
 });
+$("view").addEventListener("toggle", (event) => {
+  const store = event.target;
+  if (store.matches(".store-history[open]")) void loadStorePurchases(store);
+}, true);
 $("view").addEventListener("change", (event) => {
   if (event.target.id === "spending-trend-range") void changeSpendingRange(event.target);
 });

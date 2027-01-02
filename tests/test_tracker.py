@@ -819,6 +819,34 @@ class TrackerTests(unittest.TestCase):
         self.assertEqual(len(overview["trend"]), 12)
         self.assertEqual((overview["total"], overview["comparison"]["previous_total"]), (1490, 0))
 
+    def test_store_purchase_history_groups_receipts_and_orders_by_purchase_date(self):
+        def purchase(merchant, date, name, time=None):
+            response = self.save({
+                "merchant": merchant, "date": date, "total": "4.50",
+                "items": [{"name": name, "quantity": "1", "amount": "4.50"}],
+                "metadata": {"purchase_time": time} if time else {},
+            })
+            self.assertEqual(response.status_code, 201, response.json)
+            return response.json["id"]
+
+        latest = purchase("Market & Deli", "2026-06-10", "Bread", "18:15")
+        morning = purchase("market & deli", "2026-06-10", "Milk", "08:30")
+        purchase("Other market", "2026-06-11", "Apples")
+        oldest = purchase("Market & Deli", "2026-05-02", "Rice")
+        path = "/api/store-purchases"
+        query = {"merchant": "market deli"}
+
+        history = self.client.get(path, query_string=query).json
+        self.assertEqual([row["id"] for row in history], [latest, morning, oldest])
+        self.assertEqual([row["items"][0]["name"] for row in history], ["Bread", "Milk", "Rice"])
+        self.assertEqual(history[0]["purchase_time"], "18:15")
+        self.assertEqual(history[0]["items"][0]["amount"], 450)
+        self.assertEqual(self.client.get(path, query_string={"merchant": "unknown"}).json, [])
+
+        self.assertEqual(self.client.delete(f"/api/receipts/{morning}", headers=self.headers).status_code, 204)
+        refreshed = self.client.get(path, query_string=query).json
+        self.assertEqual([row["id"] for row in refreshed], [latest, oldest])
+
     def test_six_categories_suggest_specific_products_and_appear_in_reports(self):
         cases = {
             "produce": ("ירקות קפואים", "ברוקולי קפוא", "Frozen peas", "כרוב לבן", "סלק טרי",
